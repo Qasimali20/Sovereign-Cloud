@@ -8,6 +8,6 @@ metadata:
     app.kubernetes.io/managed-by: tap
 spec:
   hard:
-    pods: {{ pods | tojson }}
-    services: {{ services | tojson }}
-    persistentvolumeclaims: {{ pvcs | tojson }}
+    pods: {{ pods | string | tojson }}
+    services: {{ services | string | tojson }}
+    persistentvolumeclaims: {{ pvcs | string | tojson }}
