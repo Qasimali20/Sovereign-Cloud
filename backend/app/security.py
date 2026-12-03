@@ -3,7 +3,7 @@
 * Passwords: scrypt (memory-hard, stdlib) with a per-user salt and a constant-time compare.
 * JWTs: HS256, carrying the user and organisation ids; the user is re-read on every request, so a
   deleted user's token stops working immediately.
-* API keys (`sk-tap-…`): looked up by SHA-256, and stored encrypted (Fernet, key derived from the secret
+* API keys (`sk-tmc-…`): looked up by SHA-256, and stored encrypted (Fernet, key derived from the secret
   key) so the console can show the key again without the database holding it in clear.
 """
 
@@ -18,7 +18,7 @@ import jwt
 from cryptography.fernet import Fernet
 
 _SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
-API_KEY_PREFIX = "sk-tap-"
+API_KEY_PREFIX = "sk-tmc-"
 
 
 def hash_password(password: str) -> str:

@@ -87,7 +87,7 @@ every lifecycle, both chat surfaces and the billing arithmetic.
 ## API
 
 Every `/v1` route needs a bearer JWT from `POST /v1/auth/login`. The exceptions are login itself and the
-OpenAI-compatible routes, which take an endpoint's `sk-tap-…` key. OpenAPI is served at `/v1/docs`.
+OpenAI-compatible routes, which take an endpoint's `sk-tmc-…` key. OpenAPI is served at `/v1/docs`.
 
 - **Creating a resource** (`POST /v1/projects/{p}/vms | databases | llm`) returns `202` with an operation.
   Poll `GET /v1/operations/{id}` until it is `succeeded` or `failed`.

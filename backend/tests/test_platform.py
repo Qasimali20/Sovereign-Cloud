@@ -136,7 +136,7 @@ def make_endpoint(client, auth):
 def test_llm_endpoint_detail(client, tmc):
     ep = make_endpoint(client, tmc)
     assert ep["status"] == "running"
-    assert ep["api_key"].startswith("sk-tap-")
+    assert ep["api_key"].startswith("sk-tmc-")
     assert ep["connection"] == {"base_url": "https://tap.example.com/v1", "model": "qwen3.6-35b"}
     assert create(client, tmc, "llm", {"name": "x", "model": "gpt-9"}).status_code == 400
 
@@ -174,7 +174,7 @@ def test_openai_compatible_api(client, tmc):
 
     assert client.get("/v1/models", headers=key).json()["data"][0]["id"] == "qwen3.6-35b"
     assert client.post("/v1/chat/completions", headers=key, json={**body, "model": "other"}).status_code == 404
-    bad_key = {"Authorization": "Bearer sk-tap-bad"}
+    bad_key = {"Authorization": "Bearer sk-tmc-bad"}
     assert client.post("/v1/chat/completions", headers=bad_key, json=body).status_code == 401
 
     headers, project = tmc

@@ -2,7 +2,7 @@
 
 * Playground: POST /v1/projects/{p}/llm/{id}/chat with the user's JWT; server-sent events carrying
   content deltas, then a final event with input tokens, output tokens and cost.
-* OpenAI-compatible: POST /v1/chat/completions with the endpoint's `sk-tap-…` key, JSON or `stream: true`,
+* OpenAI-compatible: POST /v1/chat/completions with the endpoint's `sk-tmc-…` key, JSON or `stream: true`,
   so existing SDKs and tools work unchanged.
 
 Usage is written when the reply ends, from the runtime's own token counts. If the client disconnects
