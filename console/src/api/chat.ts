@@ -2,9 +2,11 @@
 
 import { ApiError, request } from "./client";
 
+export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+
 export interface ChatMessage {
   role: "user" | "assistant";
-  content: string;
+  content: string | ContentPart[];
 }
 
 export interface ChatDone {

@@ -93,6 +93,8 @@ export interface CatalogModel {
   description: string;
   params: string;
   context: number;
+  /** Accepts images in chat messages. */
+  vision?: boolean;
   price_per_million: TokenPrices;
 }
 
