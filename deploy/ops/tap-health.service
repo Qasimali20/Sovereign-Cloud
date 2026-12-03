@@ -3,5 +3,7 @@ Description=TAP health check (alerts on state changes)
 
 [Service]
 Type=oneshot
+# TAP's own settings (TAP_CATALOG_PATH, so every real model server is checked), then alert settings.
+EnvironmentFile=-%h/tap/backend/.env
 EnvironmentFile=-%h/.config/tap/alerts.env
 ExecStart=%h/tap/deploy/ops/healthcheck.sh
