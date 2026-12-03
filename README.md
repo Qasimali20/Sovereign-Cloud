@@ -77,8 +77,8 @@ cd backend && uv run python -m app.seed --org "Acme" --slug acme --email admin@a
 
 ```bash
 cd backend && uv sync && uv run pytest -q && uv run ruff check .
-TAP_ORCHESTRATOR=fake uv run uvicorn app.main:create_app --factory --port 8400 --reload
-cd console && npm ci && npm run dev      # http://localhost:5190, proxies /v1 to :8400
+TAP_ORCHESTRATOR=fake uv run uvicorn app.main:create_app --factory --port 5171 --reload
+cd console && npm ci && npm run dev      # http://localhost:5172, proxies /v1 to :5171
 ```
 
 Tests run against SQLite with the in-memory orchestrator and model backend. They cover tenant isolation,

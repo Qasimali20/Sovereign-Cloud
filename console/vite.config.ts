@@ -7,9 +7,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: "0.0.0.0",
-    port: 5190,
+    port: 5172,
     strictPort: true,
-    proxy: { "/v1": { target: process.env.TAP_API ?? "http://localhost:8400", changeOrigin: false } },
+    proxy: { "/v1": { target: process.env.TAP_API ?? "http://localhost:5171", changeOrigin: false } },
   },
   build: { chunkSizeWarningLimit: 1500 },
 });

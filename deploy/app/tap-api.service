@@ -2,14 +2,14 @@
 # (loginctl enable-linger) so it starts at boot without a login. Listens on localhost only: Caddy is
 # the single public entry point.
 [Unit]
-Description=TAP control plane API on 127.0.0.1:8400
+Description=TAP control plane API on 127.0.0.1:5171
 After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
 WorkingDirectory=%h/tap/backend
 EnvironmentFile=%h/tap/backend/.env
-ExecStart=%h/tap/backend/.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8400 \
+ExecStart=%h/tap/backend/.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 5171 \
   --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header
 Restart=always
 RestartSec=5

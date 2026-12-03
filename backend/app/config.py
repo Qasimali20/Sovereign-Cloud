@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     # "openai" forwards to the model servers named in the catalogue; "fake" answers locally.
     model_backend: str = "openai"
-    public_base_url: str = "http://localhost:8400"
+    public_base_url: str = "http://localhost:5171"
 
     max_vms_per_project: int = 5
     max_databases_per_project: int = 3

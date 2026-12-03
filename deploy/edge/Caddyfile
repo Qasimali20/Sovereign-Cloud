@@ -1,11 +1,11 @@
 # TAP edge: one origin for the console and the API.
-# Today: plain HTTP on :8480 inside the office network. With a domain, replace ":8480" by the domain
+# Today: plain HTTP on :5170 inside the office network. With a domain, replace ":5170" by the domain
 # name (for example "cloud.example.com") and Caddy obtains and renews a Let's Encrypt certificate itself.
 {
 	admin off
 }
 
-:8480 {
+:5170 {
 	encode zstd gzip
 
 	header {
@@ -18,12 +18,12 @@
 
 	# API and OpenAI-compatible endpoints. flush_interval -1 passes streamed tokens through immediately.
 	handle /v1/* {
-		reverse_proxy 127.0.0.1:8400 {
+		reverse_proxy 127.0.0.1:5171 {
 			flush_interval -1
 		}
 	}
 	handle /healthz {
-		reverse_proxy 127.0.0.1:8400
+		reverse_proxy 127.0.0.1:5171
 	}
 
 	# The console: a single-page app, so unknown paths fall back to index.html.

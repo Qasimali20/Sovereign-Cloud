@@ -5,11 +5,11 @@
 #
 # Settings (environment):
 #   TAP_ALERT_WEBHOOK  Slack/Teams/Google Chat style incoming webhook; receives {"text": "..."} (empty: log only)
-#   TAP_EDGE_URL       default http://127.0.0.1:8480
+#   TAP_EDGE_URL       default http://127.0.0.1:5170
 #   KUBECONFIG         default ~/.kube/tap.yaml
 set -uo pipefail
 
-EDGE=${TAP_EDGE_URL:-http://127.0.0.1:8480}
+EDGE=${TAP_EDGE_URL:-http://127.0.0.1:5170}
 export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/tap.yaml}
 export PATH=/usr/local/bin:/usr/bin:/bin
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/tap
