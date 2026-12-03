@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api, ApiError, tokenStore } from "../api/client";
 import type { LoginResponse } from "../api/types";
 import { TmcLogo } from "../components/Brand";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { brand } from "../theme";
 
 export function Login() {
@@ -49,7 +50,8 @@ export function Login() {
           Provision compute and managed services on infrastructure you control — through one console.
         </Typography>
       </Box>
-      <Stack sx={{ justifyContent: "center", alignItems: "center", px: 3 }}>
+      <Stack sx={{ position: "relative", justifyContent: "center", alignItems: "center", px: 3 }}>
+        <ThemeToggle sx={{ position: "absolute", top: 16, right: 16 }} />
         <Box component="form" onSubmit={submit} sx={{ width: "100%", maxWidth: 360 }}>
           <Box sx={{ display: { md: "none" }, mb: 3 }}>
             <TmcLogo height={28} />

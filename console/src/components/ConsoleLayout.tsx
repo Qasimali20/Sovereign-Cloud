@@ -49,6 +49,7 @@ import { ALL_SERVICES, PINNED, TIERS } from "../services";
 import { brand } from "../theme";
 import { TmcLogo } from "./Brand";
 import { NotificationsBell } from "./NotificationsBell";
+import { ThemeToggle } from "./ThemeToggle";
 import { ChangePasswordDialog } from "./Password";
 import { Loading } from "./ui";
 
@@ -311,6 +312,7 @@ export function ConsoleLayout() {
               <HelpOutlineOutlined fontSize="small" />
             </IconButton>
           </Tooltip>
+          <ThemeToggle />
           <NotificationsBell />
           <UserMenu />
         </Toolbar>
