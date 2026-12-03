@@ -1,24 +1,36 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { tokenStore } from "./api/client";
+import { useMe } from "./api/hooks";
 import { ConsoleLayout } from "./components/ConsoleLayout";
-import { PageHeader } from "./components/ui";
+import { ForcedPasswordChange } from "./components/Password";
+import { Loading, PageHeader } from "./components/ui";
 import { Billing } from "./pages/Billing";
+import { Customers } from "./pages/Customers";
 import { DatabaseCreate, DatabaseDetail, DatabaseList } from "./pages/Databases";
 import { Home } from "./pages/Home";
 import { LlmCreate, LlmDetail, LlmList } from "./pages/Llm";
 import { Login } from "./pages/Login";
+import { Organisation } from "./pages/Organisation";
 import { AllProducts, ProductPage } from "./pages/Products";
 import { VmCreate, VmDetail, VmList } from "./pages/Vms";
 import { ProjectProvider } from "./project";
 
-function Console() {
-  if (!tokenStore.get()) return <Navigate to="/login" replace />;
+function SignedIn() {
+  const { data: me } = useMe();
+  // A password chosen by an administrator must be replaced before anything else is shown.
+  if (!me) return <Loading />;
+  if (me.must_change_password) return <ForcedPasswordChange onDone={() => window.location.assign("/")} />;
   return (
     <ProjectProvider>
       <ConsoleLayout />
     </ProjectProvider>
   );
+}
+
+function Console() {
+  if (!tokenStore.get()) return <Navigate to="/login" replace />;
+  return <SignedIn />;
 }
 
 export function App() {
@@ -30,6 +42,8 @@ export function App() {
         <Route path="products" element={<AllProducts />} />
         <Route path="products/:slug" element={<ProductPage />} />
         <Route path="billing" element={<Billing />} />
+        <Route path="organisation" element={<Organisation />} />
+        <Route path="customers" element={<Customers />} />
         <Route path="vms" element={<VmList />} />
         <Route path="vms/new" element={<VmCreate />} />
         <Route path="vms/:id" element={<VmDetail />} />

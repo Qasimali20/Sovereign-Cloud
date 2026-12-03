@@ -1,6 +1,8 @@
 import AppsOutlined from "@mui/icons-material/AppsOutlined";
+import ApartmentOutlined from "@mui/icons-material/ApartmentOutlined";
 import ArrowDropDown from "@mui/icons-material/ArrowDropDown";
 import FolderOutlined from "@mui/icons-material/FolderOutlined";
+import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import HelpOutlineOutlined from "@mui/icons-material/HelpOutlineOutlined";
 import HomeOutlined from "@mui/icons-material/HomeOutlined";
 import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutlined";
@@ -38,28 +40,11 @@ import { KINDS } from "../kinds";
 import { useProject } from "../project";
 import { ALL_SERVICES, PINNED, TIERS } from "../services";
 import { brand } from "../theme";
+import { TmcLogo } from "./Brand";
+import { ChangePasswordDialog } from "./Password";
 import { Loading } from "./ui";
 
 const DRAWER = 256;
-
-export function TapMark({ inverse = false }: { inverse?: boolean }) {
-  return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-      <Box
-        component="svg"
-        viewBox="0 0 32 32"
-        sx={{ width: 24, height: 24 }}
-        aria-hidden
-      >
-        <rect width="32" height="32" rx="7" fill={inverse ? brand.green : brand.ink} />
-        <path d="M8 10h16v3.2h-6.4V23h-3.2v-9.8H8z" fill={inverse ? brand.ink : brand.green} />
-      </Box>
-      <Typography sx={{ fontWeight: 700, letterSpacing: "0.04em", color: inverse ? "#fff" : brand.ink }}>
-        TAP
-      </Typography>
-    </Box>
-  );
-}
 
 function NavItem({ label, icon: Icon, to }: { label: string; icon: SvgIconComponent; to: string }) {
   const navigate = useNavigate();
@@ -97,12 +82,15 @@ function Section({ title }: { title: string }) {
 }
 
 function Navigation() {
+  const { data: me } = useMe();
   return (
     <Box sx={{ overflowY: "auto", pb: 3 }}>
       <List dense disablePadding sx={{ pt: 1 }}>
         <NavItem label="Home" icon={HomeOutlined} to="/" />
         <NavItem label="All products" icon={AppsOutlined} to="/products" />
         <NavItem label="Billing" icon={ReceiptLongOutlined} to="/billing" />
+        {me?.role === "admin" && <NavItem label="Organisation" icon={GroupsOutlined} to="/organisation" />}
+        {me?.is_platform_admin && <NavItem label="Customers" icon={ApartmentOutlined} to="/customers" />}
       </List>
       <Divider sx={{ mt: 1 }} />
       <List dense disablePadding>
@@ -216,8 +204,10 @@ function GlobalSearch() {
 function UserMenu() {
   const { data: me } = useMe();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [changing, setChanging] = useState(false);
   return (
     <>
+      <ChangePasswordDialog open={changing} onClose={() => setChanging(false)} />
       <IconButton onClick={(e) => setAnchor(e.currentTarget)} aria-label="Account" sx={{ ml: 0.5 }}>
         <Avatar sx={{ width: 30, height: 30, bgcolor: brand.greenDark, fontSize: 14 }}>
           {me?.name.charAt(0).toUpperCase() ?? "?"}
@@ -234,6 +224,14 @@ function UserMenu() {
           </Typography>
         </Box>
         <Divider />
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            setChanging(true);
+          }}
+        >
+          Change password
+        </MenuItem>
         <MenuItem onClick={signOut}>Sign out</MenuItem>
       </Menu>
     </>
@@ -246,7 +244,7 @@ export function ConsoleLayout() {
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
       <AppBar position="fixed" color="inherit" sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: `1px solid ${brand.line}` }}>
         <Toolbar variant="dense" sx={{ minHeight: 56, gap: 1 }}>
-          <TapMark />
+          <TmcLogo height={24} />
           <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink }}>Cloud Console</Typography>
           <ProjectPicker />
           <Box sx={{ flex: 1 }} />

@@ -1,4 +1,4 @@
-// The TAP service catalogue: twenty services across six tiers. Three are live (provisioned through the API);
+// The TMC Cloud service catalogue: twenty services across six tiers. Three are live (provisioned through the API);
 // the rest have a product page with positioning text and a request-access action.
 
 import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
@@ -141,11 +141,11 @@ export const TIERS: Tier[] = [
     name: "Operator services",
     services: [
       planned("observability", "Observability", "Metrics, logs, traces & alerts",
-        "Managed metrics, logs, traces and alerting for everything you run on TAP.", InsightsOutlined),
+        "Managed metrics, logs, traces and alerting for everything you run on TMC Cloud.", InsightsOutlined),
       planned("managed-helpdesk", "Managed Helpdesk", "ITSM service desk with SLAs",
         "A staffed service desk with incident, change and request management under SLA.", SupportAgentOutlined),
       planned("sd-wan", "SD-WAN & Connectivity", "Managed private on-ramp",
-        "Private connectivity from your branches and data centres into TAP.", RouterOutlined),
+        "Private connectivity from your branches and data centres into TMC Cloud.", RouterOutlined),
     ],
   },
 ];

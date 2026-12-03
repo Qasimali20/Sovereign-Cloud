@@ -41,3 +41,7 @@ export function billingPeriod(start: number, end: number): string {
   const month = e.toLocaleString("en-GB", { month: "long", year: "numeric" });
   return `${s.getDate()}–${e.getDate()} ${month}`;
 }
+
+export function formatDate(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}

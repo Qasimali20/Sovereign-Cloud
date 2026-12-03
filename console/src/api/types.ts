@@ -1,4 +1,4 @@
-// Shapes returned by the TAP control plane (/v1). Mirrors backend/app/api/*.py.
+// Shapes returned by the TMC Cloud control plane (/v1). Mirrors backend/app/api/*.py.
 
 export type Kind = "vm" | "database" | "llm";
 export type ResourceStatus = "provisioning" | "running" | "stopping" | "stopped" | "error" | "deleted";
@@ -9,7 +9,44 @@ export interface User {
   email: string;
   name: string;
   role: string;
+  is_platform_admin: boolean;
+  must_change_password: boolean;
   organization: { id: string; name: string; slug: string };
+}
+
+export interface OrgUser {
+  id: string;
+  email: string;
+  name: string;
+  role: "admin" | "member";
+  created_at: number;
+  must_change_password: boolean;
+}
+
+export interface NewUserResult {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  temporary_password: string;
+}
+
+export interface CustomerOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  created_at: number;
+  users: number;
+  projects: number;
+  resources: number;
+}
+
+export interface NewCustomerResult {
+  id: string;
+  name: string;
+  slug: string;
+  project: string;
+  admin: { email: string; temporary_password: string };
 }
 
 export interface LoginResponse {

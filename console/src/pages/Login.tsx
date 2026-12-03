@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import { api, ApiError, tokenStore } from "../api/client";
 import type { LoginResponse } from "../api/types";
-import { TapMark } from "../components/ConsoleLayout";
+import { TmcLogo } from "../components/Brand";
 import { brand } from "../theme";
 
 export function Login() {
@@ -40,7 +40,7 @@ export function Login() {
         }}
       >
         <Box sx={{ mb: 3 }}>
-          <TapMark inverse />
+          <TmcLogo inverse height={28} />
         </Box>
         <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1.15, maxWidth: 460 }}>
           Sovereign Cloud, engineered for what's next.
@@ -52,13 +52,13 @@ export function Login() {
       <Stack sx={{ justifyContent: "center", alignItems: "center", px: 3 }}>
         <Box component="form" onSubmit={submit} sx={{ width: "100%", maxWidth: 360 }}>
           <Box sx={{ display: { md: "none" }, mb: 3 }}>
-            <TapMark />
+            <TmcLogo height={28} />
           </Box>
           <Typography variant="h5" sx={{ mb: 0.5 }}>
             Sign in to Cloud Console
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>
-            Use your TAP account.
+            Use your TMC Cloud account.
           </Typography>
           {error && (
             <Alert severity="error" sx={{ mb: 2 }}>
