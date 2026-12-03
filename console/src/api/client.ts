@@ -1,0 +1,87 @@
+// Fetch wrapper for the control plane: bearer token, JSON, readable errors, and sign-out on 401.
+
+const TOKEN_KEY = "tap.token";
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const tokenStore = {
+  get(): string | null {
+    try {
+      return localStorage.getItem(TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set(token: string): void {
+    try {
+      localStorage.setItem(TOKEN_KEY, token);
+    } catch {
+      // Private mode: the session lasts until the tab closes.
+    }
+  },
+  clear(): void {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // nothing stored
+    }
+  },
+};
+
+/** Sign out by a full reload, so no tenant data survives in memory. */
+export function signOut(): void {
+  tokenStore.clear();
+  window.location.assign("/login");
+}
+
+async function errorMessage(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: unknown; error?: { message?: string } };
+    if (typeof body.detail === "string") return body.detail;
+    if (Array.isArray(body.detail)) {
+      return body.detail
+        .map((d: { loc?: unknown[]; msg?: string }) => `${String(d.loc?.at(-1) ?? "")}: ${d.msg ?? ""}`)
+        .join("; ");
+    }
+    if (body.error?.message) return body.error.message;
+  } catch {
+    // not JSON
+  }
+  return `Request failed (HTTP ${response.status})`;
+}
+
+export function authHeaders(json = false): HeadersInit {
+  const headers: Record<string, string> = {};
+  const token = tokenStore.get();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (json) headers["Content-Type"] = "application/json";
+  return headers;
+}
+
+/** Raw request: returns the Response after handling auth and HTTP errors. */
+export async function request(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  const response = await fetch(`/v1${path}`, {
+    method,
+    headers: authHeaders(body !== undefined),
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
+  if (response.status === 401 && path !== "/auth/login") {
+    signOut();
+    throw new ApiError(401, "Your session has ended. Sign in again.");
+  }
+  if (!response.ok) throw new ApiError(response.status, await errorMessage(response));
+  return response;
+}
+
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await request(method, path, body);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}

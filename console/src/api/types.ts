@@ -1,0 +1,149 @@
+// Shapes returned by the TAP control plane (/v1). Mirrors backend/app/api/*.py.
+
+export type Kind = "vm" | "database" | "llm";
+export type ResourceStatus = "provisioning" | "running" | "stopping" | "stopped" | "error" | "deleted";
+export type OperationStatus = "running" | "succeeded" | "failed";
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  organization: { id: string; name: string; slug: string };
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: User;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  created_at: number;
+}
+
+export interface Flavour {
+  id: string;
+  name: string;
+  vcpu: number;
+  memory_gb: number;
+}
+
+export interface DatabasePlan extends Flavour {
+  storage_gb: number;
+  instances: number;
+}
+
+export interface UnitPrices {
+  vcpu_hour: number;
+  memory_gb_hour: number;
+  storage_gb_hour: number;
+}
+
+export interface TokenPrices {
+  input: number;
+  output: number;
+}
+
+export interface CatalogModel {
+  id: string;
+  name: string;
+  description: string;
+  params: string;
+  context: number;
+  price_per_million: TokenPrices;
+}
+
+export interface Catalog {
+  region: { id: string; name: string; zone: string };
+  flavours: Flavour[];
+  database_plans: DatabasePlan[];
+  models: CatalogModel[];
+  price_book: { vm: UnitPrices; database: UnitPrices };
+  hours_per_month: number;
+}
+
+export interface Operation {
+  id: string;
+  resource_id: string;
+  action: string;
+  status: OperationStatus;
+  error: string;
+  created_at: number;
+  finished_at: number | null;
+}
+
+export interface VmConnection {
+  host: string;
+  port: number;
+  user: string;
+  ssh_command: string;
+}
+
+export interface DatabaseConnection {
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  password: string;
+  uri: string;
+}
+
+export interface Resource {
+  id: string;
+  kind: Kind;
+  name: string;
+  status: ResourceStatus;
+  status_detail: string;
+  // Copied from the catalogue at create time; keys depend on the kind.
+  spec: Record<string, unknown>;
+  created_at: number;
+  connection: Record<string, unknown> | null;
+  operation?: Operation | null;
+  // Model endpoints only (detail view).
+  api_key?: string | null;
+  base_url?: string;
+  token_usage?: { input: number; output: number; cost: number };
+}
+
+export interface CreateResult {
+  resource: Resource;
+  operation: Operation;
+}
+
+export interface OperationWithResource extends Operation {
+  resource: Resource;
+}
+
+export interface ChargeLine {
+  name: string;
+  detail: string;
+  monthly: number;
+}
+
+export interface PlatformCharge {
+  tier: string;
+  name: string;
+  total: number;
+  lines: ChargeLine[];
+}
+
+export interface ComputeUsage {
+  vcpu_hours: number;
+  memory_gb_hours: number;
+  storage_gb_hours: number;
+  cost: number;
+}
+
+export interface Usage {
+  period: { start: number; end: number };
+  compute: Partial<Record<"vm" | "database", ComputeUsage>>;
+  totals: { vcpu_hours: number; memory_gb_hours: number; storage_gb_hours: number; tokens: number };
+  tokens: { input: number; output: number; cost: number };
+  platform_charges: PlatformCharge[];
+  workloads: { compute: number; llm: number; total: number };
+  total: number;
+}
