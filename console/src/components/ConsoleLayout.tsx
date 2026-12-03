@@ -1,0 +1,281 @@
+import AppsOutlined from "@mui/icons-material/AppsOutlined";
+import ArrowDropDown from "@mui/icons-material/ArrowDropDown";
+import FolderOutlined from "@mui/icons-material/FolderOutlined";
+import HelpOutlineOutlined from "@mui/icons-material/HelpOutlineOutlined";
+import HomeOutlined from "@mui/icons-material/HomeOutlined";
+import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutlined";
+import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
+import Search from "@mui/icons-material/Search";
+import type { SvgIconComponent } from "@mui/icons-material";
+import {
+  AppBar,
+  Autocomplete,
+  Avatar,
+  Box,
+  Button,
+  Divider,
+  Drawer,
+  IconButton,
+  InputAdornment,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  ListSubheader,
+  Menu,
+  MenuItem,
+  TextField,
+  Toolbar,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import { useMemo, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+
+import { signOut } from "../api/client";
+import { useMe, useResources } from "../api/hooks";
+import { KINDS } from "../kinds";
+import { useProject } from "../project";
+import { ALL_SERVICES, PINNED, TIERS } from "../services";
+import { brand } from "../theme";
+import { Loading } from "./ui";
+
+const DRAWER = 256;
+
+export function TapMark({ inverse = false }: { inverse?: boolean }) {
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+      <Box
+        component="svg"
+        viewBox="0 0 32 32"
+        sx={{ width: 24, height: 24 }}
+        aria-hidden
+      >
+        <rect width="32" height="32" rx="7" fill={inverse ? brand.green : brand.ink} />
+        <path d="M8 10h16v3.2h-6.4V23h-3.2v-9.8H8z" fill={inverse ? brand.ink : brand.green} />
+      </Box>
+      <Typography sx={{ fontWeight: 700, letterSpacing: "0.04em", color: inverse ? "#fff" : brand.ink }}>
+        TAP
+      </Typography>
+    </Box>
+  );
+}
+
+function NavItem({ label, icon: Icon, to }: { label: string; icon: SvgIconComponent; to: string }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const selected = to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+  return (
+    <ListItemButton
+      selected={selected}
+      onClick={() => navigate(to)}
+      sx={{
+        mx: 1,
+        borderRadius: 5,
+        py: 0.5,
+        minHeight: 34,
+        "&.Mui-selected": { bgcolor: brand.greenSoft, "&:hover": { bgcolor: brand.greenSoft } },
+      }}
+    >
+      <ListItemIcon sx={{ minWidth: 32, color: brand.ink }}>
+        <Icon sx={{ fontSize: 19 }} />
+      </ListItemIcon>
+      <ListItemText primary={label} slotProps={{ primary: { noWrap: true, sx: { fontSize: 13.5 } } }} />
+    </ListItemButton>
+  );
+}
+
+function Section({ title }: { title: string }) {
+  return (
+    <ListSubheader
+      disableSticky
+      sx={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", lineHeight: "30px", color: brand.inkSoft, mt: 1 }}
+    >
+      {title.toUpperCase()}
+    </ListSubheader>
+  );
+}
+
+function Navigation() {
+  return (
+    <Box sx={{ overflowY: "auto", pb: 3 }}>
+      <List dense disablePadding sx={{ pt: 1 }}>
+        <NavItem label="Home" icon={HomeOutlined} to="/" />
+        <NavItem label="All products" icon={AppsOutlined} to="/products" />
+        <NavItem label="Billing" icon={ReceiptLongOutlined} to="/billing" />
+      </List>
+      <Divider sx={{ mt: 1 }} />
+      <List dense disablePadding>
+        <Section title="Pinned" />
+        {PINNED.map((s) => (
+          <NavItem key={`pin-${s.slug}`} label={s.name} icon={s.icon} to={s.route} />
+        ))}
+        {TIERS.map((tier) => (
+          <Box key={tier.id}>
+            <Section title={tier.name} />
+            {tier.services.map((s) => (
+              <NavItem key={s.slug} label={s.name} icon={s.icon} to={s.route} />
+            ))}
+          </Box>
+        ))}
+      </List>
+    </Box>
+  );
+}
+
+function ProjectPicker() {
+  const { project, projects, select } = useProject();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <Button
+        variant="outlined"
+        size="small"
+        color="secondary"
+        startIcon={<FolderOutlined sx={{ fontSize: 18 }} />}
+        endIcon={<ArrowDropDown />}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        sx={{ borderColor: brand.line, color: brand.ink, fontWeight: 500, ml: 2 }}
+      >
+        {project?.name ?? "No project"}
+      </Button>
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+        {projects.map((p) => (
+          <MenuItem
+            key={p.id}
+            selected={p.id === project?.id}
+            onClick={() => {
+              select(p.id);
+              setAnchor(null);
+            }}
+          >
+            {p.name}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
+
+interface SearchOption {
+  label: string;
+  group: string;
+  to: string;
+}
+
+function GlobalSearch() {
+  const navigate = useNavigate();
+  const { project } = useProject();
+  const pid = project?.id ?? "";
+  const vms = useResources(pid, "vm").data ?? [];
+  const dbs = useResources(pid, "database").data ?? [];
+  const llms = useResources(pid, "llm").data ?? [];
+  const options = useMemo<SearchOption[]>(
+    () => [
+      ...[...vms, ...dbs, ...llms].map((r) => ({
+        label: r.name,
+        group: KINDS[r.kind].title,
+        to: `/${KINDS[r.kind].path}/${r.id}`,
+      })),
+      ...ALL_SERVICES.map((s) => ({ label: s.name, group: "Products", to: s.route })),
+    ],
+    [vms, dbs, llms],
+  );
+  return (
+    <Autocomplete
+      size="small"
+      options={options}
+      groupBy={(o) => o.group}
+      getOptionLabel={(o) => o.label}
+      onChange={(_, value) => value && navigate(value.to)}
+      blurOnSelect
+      clearOnBlur
+      sx={{ width: { xs: 200, md: 340 } }}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          placeholder="Search products and resources"
+          slotProps={{
+            ...params.slotProps,
+            input: {
+              ...params.slotProps.input,
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search fontSize="small" />
+                </InputAdornment>
+              ),
+              sx: { borderRadius: 5, bgcolor: "#F4F6F5", fontSize: 13.5, "& fieldset": { border: "none" } },
+            },
+          }}
+        />
+      )}
+    />
+  );
+}
+
+function UserMenu() {
+  const { data: me } = useMe();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <IconButton onClick={(e) => setAnchor(e.currentTarget)} aria-label="Account" sx={{ ml: 0.5 }}>
+        <Avatar sx={{ width: 30, height: 30, bgcolor: brand.greenDark, fontSize: 14 }}>
+          {me?.name.charAt(0).toUpperCase() ?? "?"}
+        </Avatar>
+      </IconButton>
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+        <Box sx={{ px: 2, py: 1, minWidth: 220 }}>
+          <Typography sx={{ fontWeight: 600, fontSize: 14 }}>{me?.name}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {me?.email}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {me?.organization.name} · {me?.role}
+          </Typography>
+        </Box>
+        <Divider />
+        <MenuItem onClick={signOut}>Sign out</MenuItem>
+      </Menu>
+    </>
+  );
+}
+
+export function ConsoleLayout() {
+  const { project } = useProject();
+  return (
+    <Box sx={{ display: "flex", minHeight: "100vh" }}>
+      <AppBar position="fixed" color="inherit" sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: `1px solid ${brand.line}` }}>
+        <Toolbar variant="dense" sx={{ minHeight: 56, gap: 1 }}>
+          <TapMark />
+          <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink }}>Cloud Console</Typography>
+          <ProjectPicker />
+          <Box sx={{ flex: 1 }} />
+          <GlobalSearch />
+          <Tooltip title="Help">
+            <IconButton href="/v1/docs" target="_blank" rel="noreferrer" aria-label="API reference">
+              <HelpOutlineOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <IconButton aria-label="Notifications">
+            <NotificationsNoneOutlined fontSize="small" />
+          </IconButton>
+          <UserMenu />
+        </Toolbar>
+      </AppBar>
+      <Drawer
+        variant="permanent"
+        sx={{
+          width: DRAWER,
+          flexShrink: 0,
+          "& .MuiDrawer-paper": { width: DRAWER, boxSizing: "border-box", borderRight: `1px solid ${brand.line}` },
+        }}
+      >
+        <Toolbar variant="dense" sx={{ minHeight: 56 }} />
+        <Navigation />
+      </Drawer>
+      <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 4 }, pt: 10, pb: 6 }}>
+        <Box sx={{ maxWidth: 1180, mx: "auto" }}>{project ? <Outlet /> : <Loading />}</Box>
+      </Box>
+    </Box>
+  );
+}
