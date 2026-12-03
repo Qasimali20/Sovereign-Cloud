@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.catalog import Catalog
+from app.kinds import SUBSTRATE_KINDS
 from app.models import Resource, TokenUsage, UsageSample
 from app.services import Platform, refresh
 
@@ -30,7 +31,7 @@ def sample_once(db: Session, platform: Platform, seconds: float) -> int:
     """Refresh and sample every live VM and database. Returns the number of samples written."""
     written = 0
     resources = db.scalars(
-        select(Resource).where(Resource.kind.in_(("vm", "database")), Resource.deleted_at.is_(None))
+        select(Resource).where(Resource.kind.in_(SUBSTRATE_KINDS), Resource.deleted_at.is_(None))
     ).all()
     for resource in resources:
         refresh(db, platform, resource)

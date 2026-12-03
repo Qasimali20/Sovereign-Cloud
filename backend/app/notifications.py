@@ -5,10 +5,8 @@ from collections.abc import Iterable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import kinds
 from app.models import Notification, Resource, User
-
-KIND_LABEL = {"vm": "VM", "database": "Database", "llm": "Model endpoint"}
-KIND_PATH = {"vm": "vms", "database": "databases", "llm": "llm"}
 
 
 def notify(db: Session, user_ids: Iterable[str], title: str, body: str = "", link: str = "",
@@ -25,8 +23,8 @@ def resource_finished(db: Session, resource: Resource, succeeded: bool, detail: 
     """Tell whoever created a resource that it is ready, or that it failed."""
     if not resource.created_by or db.get(User, resource.created_by) is None:
         return
-    label = KIND_LABEL.get(resource.kind, resource.kind)
-    link = f"/{KIND_PATH.get(resource.kind, resource.kind)}/{resource.id}"
+    label = kinds.LABEL.get(resource.kind, resource.kind)
+    link = f"/{kinds.CONSOLE_PATH.get(resource.kind, resource.kind)}/{resource.id}"
     if succeeded:
         notify(db, [resource.created_by], f"{label} {resource.name} is ready", link=link, level="success")
     else:

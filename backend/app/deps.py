@@ -11,6 +11,7 @@ from fastapi import Depends, HTTPException, Path, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import kinds
 from app.config import Settings
 from app.db import get_session
 from app.models import Operation, Project, Resource, User
@@ -75,7 +76,7 @@ OwnedProject = Annotated[Project, Depends(owned_project)]
 def owned_resource(db: Session, project: Project, resource_id: str, kind: str) -> Resource:
     resource = db.get(Resource, resource_id)
     if resource is None or resource.project_id != project.id or resource.kind != kind or resource.deleted_at:
-        raise not_found({"vm": "Virtual machine", "database": "Database", "llm": "Model endpoint"}[kind])
+        raise not_found(kinds.NOT_FOUND[kind])
     return resource
 
 
