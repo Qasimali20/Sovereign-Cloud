@@ -3,6 +3,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "./client";
+import { notificationsKey } from "./notifications";
 import type { AccessRequest, AuditEvent } from "./types";
 
 export type AuditScope = "org" | "admin";
@@ -40,6 +41,7 @@ export function useRequestAccess() {
       void queryClient.invalidateQueries({ queryKey: securityKeys.myRequests });
       void queryClient.invalidateQueries({ queryKey: securityKeys.queue });
       void queryClient.invalidateQueries({ queryKey: ["audit"] });
+      void queryClient.invalidateQueries({ queryKey: notificationsKey });
     },
   });
 }
@@ -61,6 +63,7 @@ export function useHandleRequest() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: securityKeys.queue });
       void queryClient.invalidateQueries({ queryKey: ["audit"] }); // the handling is itself an audit event
+      void queryClient.invalidateQueries({ queryKey: notificationsKey });
     },
   });
 }

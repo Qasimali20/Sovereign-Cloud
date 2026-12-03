@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { KINDS } from "../kinds";
 import { api, ApiError } from "./client";
+import { notificationsKey } from "./notifications";
 import type {
   Catalog,
   CreateResult,
@@ -76,6 +77,7 @@ export function useOperation(project: string, kind: Kind, operationId: string | 
           queryClient.invalidateQueries({ queryKey: keys.resource(project, kind, op.resource_id) }),
           queryClient.invalidateQueries({ queryKey: keys.list(project, kind) }),
           queryClient.invalidateQueries({ queryKey: keys.usage(project) }),
+          queryClient.invalidateQueries({ queryKey: notificationsKey }), // "is ready" / "failed" just arrived
         ]);
       }
       return op;

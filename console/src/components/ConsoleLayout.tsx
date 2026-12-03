@@ -5,9 +5,11 @@ import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import HelpOutlineOutlined from "@mui/icons-material/HelpOutlineOutlined";
 import HomeOutlined from "@mui/icons-material/HomeOutlined";
-import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutlined";
 import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
 import Search from "@mui/icons-material/Search";
+import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
+import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
+import SettingsBrightnessOutlined from "@mui/icons-material/SettingsBrightnessOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
 import {
   AppBar,
@@ -28,10 +30,13 @@ import {
   Menu,
   MenuItem,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Toolbar,
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useColorScheme } from "@mui/material/styles";
 import { useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
@@ -43,6 +48,7 @@ import { useProject } from "../project";
 import { ALL_SERVICES, PINNED, TIERS } from "../services";
 import { brand } from "../theme";
 import { TmcLogo } from "./Brand";
+import { NotificationsBell } from "./NotificationsBell";
 import { ChangePasswordDialog } from "./Password";
 import { Loading } from "./ui";
 
@@ -205,12 +211,46 @@ function GlobalSearch() {
                   <Search fontSize="small" />
                 </InputAdornment>
               ),
-              sx: { borderRadius: 5, bgcolor: "#F4F6F5", fontSize: 13.5, "& fieldset": { border: "none" } },
+              sx: { borderRadius: 5, bgcolor: brand.muted, fontSize: 13.5, "& fieldset": { border: "none" } },
             },
           }}
         />
       )}
     />
+  );
+}
+
+const THEMES = [
+  { mode: "light", label: "Light", icon: LightModeOutlined },
+  { mode: "dark", label: "Dark", icon: DarkModeOutlined },
+  { mode: "system", label: "System", icon: SettingsBrightnessOutlined },
+] as const;
+
+/** Light, Dark or System (follows the device, live). MUI stores the choice per browser. */
+function ThemeChoice() {
+  const { mode, setMode } = useColorScheme();
+  return (
+    <Box sx={{ px: 2, py: 1 }}>
+      <Typography variant="caption" color="text.secondary">
+        Theme
+      </Typography>
+      <ToggleButtonGroup
+        exclusive
+        size="small"
+        fullWidth
+        value={mode ?? "system"}
+        onChange={(_, value: (typeof THEMES)[number]["mode"] | null) => value && setMode(value)}
+        aria-label="Theme"
+        sx={{ mt: 0.5 }}
+      >
+        {THEMES.map(({ mode: value, label, icon: Icon }) => (
+          <ToggleButton key={value} value={value} aria-label={label} sx={{ gap: 0.5, py: 0.5, fontSize: 12.5 }}>
+            <Icon sx={{ fontSize: 16 }} />
+            {label}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+    </Box>
   );
 }
 
@@ -222,7 +262,7 @@ function UserMenu() {
     <>
       <ChangePasswordDialog open={changing} onClose={() => setChanging(false)} />
       <IconButton onClick={(e) => setAnchor(e.currentTarget)} aria-label="Account" sx={{ ml: 0.5 }}>
-        <Avatar sx={{ width: 30, height: 30, bgcolor: brand.greenDark, fontSize: 14 }}>
+        <Avatar sx={{ width: 30, height: 30, bgcolor: brand.avatar, color: "#fff", fontSize: 14 }}>
           {me?.name.charAt(0).toUpperCase() ?? "?"}
         </Avatar>
       </IconButton>
@@ -245,6 +285,9 @@ function UserMenu() {
         >
           Change password
         </MenuItem>
+        <Divider />
+        <ThemeChoice />
+        <Divider />
         <MenuItem onClick={signOut}>Sign out</MenuItem>
       </Menu>
     </>
@@ -267,9 +310,7 @@ export function ConsoleLayout() {
               <HelpOutlineOutlined fontSize="small" />
             </IconButton>
           </Tooltip>
-          <IconButton aria-label="Notifications">
-            <NotificationsNoneOutlined fontSize="small" />
-          </IconButton>
+          <NotificationsBell />
           <UserMenu />
         </Toolbar>
       </AppBar>
