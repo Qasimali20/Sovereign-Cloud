@@ -13,10 +13,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import audit, passwords
 from app.api.auth import user_view
 from app.db import now
 from app.deps import DB, CurrentUser, OrgAdmin, PlatformAdmin
-from app.models import Organization, Project, Resource, User
+from app.models import AuditEvent, Organization, Project, Resource, User
 from app.security import hash_password, issue_token, verify_password
 from app.services import capacity
 
@@ -24,7 +25,6 @@ router = APIRouter(tags=["accounts"])
 
 LOGIN = re.compile(r"^([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|[a-z0-9][a-z0-9._-]{2,63})$")
 SLUG = re.compile(r"^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$")
-MIN_PASSWORD = 8
 
 
 def temporary_password() -> str:
@@ -36,11 +36,6 @@ def validate_login(value: str) -> str:
     if not LOGIN.match(login):
         raise HTTPException(400, "Use an email address, or a username of 3–64 lowercase letters, numbers, . _ -")
     return login
-
-
-def validate_password(password: str) -> None:
-    if len(password) < MIN_PASSWORD:
-        raise HTTPException(400, f"Use at least {MIN_PASSWORD} characters.")
 
 
 def namespace_for(prefix: str, org_slug: str, project: str) -> str:
@@ -74,12 +69,13 @@ class PasswordChange(BaseModel):
 def change_password(body: PasswordChange, request: Request, user: CurrentUser, db: DB) -> dict:
     if not verify_password(body.current_password, user.password_hash):
         raise HTTPException(400, "Your current password is incorrect.")
-    validate_password(body.new_password)
+    passwords.check(body.new_password, login=user.email, organization=user.organization.name)
     if body.new_password == body.current_password:
         raise HTTPException(400, "Choose a password different from the current one.")
     user.password_hash = hash_password(body.new_password)
     user.must_change_password = False
     user.password_changed_at = now()
+    audit.record(db, request, user, "user.change_password", user.email)
     db.commit()
     settings = request.app.state.settings
     token = issue_token(settings.secret_key, user.id, user.organization_id, settings.jwt_lifetime_minutes)
@@ -119,39 +115,43 @@ def list_users(admin: OrgAdmin, db: DB) -> list[dict]:
 
 
 @router.post("/org/users", status_code=201)
-def create_user(body: NewUser, admin: OrgAdmin, db: DB) -> dict:
+def create_user(body: NewUser, request: Request, admin: OrgAdmin, db: DB) -> dict:
     user, password = _new_user(db, admin.organization, validate_login(body.email), body.name, body.role)
+    audit.record(db, request, admin, "user.create", user.email, role=user.role)
     db.commit()
     return {"id": user.id, "email": user.email, "name": user.name, "role": user.role,
             "temporary_password": password}
 
 
 @router.patch("/org/users/{user_id}")
-def change_role(user_id: str, body: RoleChange, admin: OrgAdmin, db: DB) -> dict:
+def change_role(user_id: str, body: RoleChange, request: Request, admin: OrgAdmin, db: DB) -> dict:
     user = _org_user(db, admin, user_id)
     if user.role == "admin" and body.role != "admin" and _admins(db, admin.organization_id) == 1:
         raise HTTPException(409, "An organisation needs at least one admin.")
-    user.role = body.role
+    previous, user.role = user.role, body.role
+    audit.record(db, request, admin, "user.change_role", user.email, previous=previous, role=user.role)
     db.commit()
     return {"id": user.id, "role": user.role}
 
 
 @router.post("/org/users/{user_id}/reset-password")
-def reset_password(user_id: str, admin: OrgAdmin, db: DB) -> dict:
+def reset_password(user_id: str, request: Request, admin: OrgAdmin, db: DB) -> dict:
     user = _org_user(db, admin, user_id)
     password = temporary_password()
     user.password_hash = hash_password(password)
     user.must_change_password = True
     user.password_changed_at = now()  # signs the user out everywhere
+    audit.record(db, request, admin, "user.reset_password", user.email)
     db.commit()
     return {"id": user.id, "temporary_password": password}
 
 
 @router.delete("/org/users/{user_id}", status_code=204)
-def delete_user(user_id: str, admin: OrgAdmin, db: DB) -> Response:
+def delete_user(user_id: str, request: Request, admin: OrgAdmin, db: DB) -> Response:
     user = _org_user(db, admin, user_id)
     if user.id == admin.id:
         raise HTTPException(409, "You cannot remove yourself.")
+    audit.record(db, request, admin, "user.delete", user.email)
     db.delete(user)
     db.commit()
     return Response(status_code=204)
@@ -176,12 +176,13 @@ def create_project(body: NewProject, request: Request, admin: OrgAdmin, db: DB) 
     project = Project(organization_id=admin.organization_id, name=name,
                       namespace=namespace_for(prefix, admin.organization.slug, name))
     db.add(project)
+    audit.record(db, request, admin, "project.create", name)
     db.commit()
     return {"id": project.id, "name": project.name, "created_at": project.created_at}
 
 
 @router.delete("/projects/{project_id}", status_code=204)
-def delete_project(project_id: str, admin: OrgAdmin, db: DB) -> Response:
+def delete_project(project_id: str, request: Request, admin: OrgAdmin, db: DB) -> Response:
     project = db.get(Project, project_id)
     if project is None or project.organization_id != admin.organization_id:
         raise HTTPException(404, "Project not found")
@@ -192,6 +193,7 @@ def delete_project(project_id: str, admin: OrgAdmin, db: DB) -> Response:
     remaining = select(func.count()).select_from(Project).where(Project.organization_id == admin.organization_id)
     if db.scalar(remaining) == 1:
         raise HTTPException(409, "An organisation needs at least one project.")
+    audit.record(db, request, admin, "project.delete", project.name)
     db.delete(project)
     db.commit()
     return Response(status_code=204)
@@ -238,6 +240,8 @@ def create_organization(body: NewOrganization, request: Request, operator: Platf
     prefix = request.app.state.settings.namespace_prefix
     project = Project(organization_id=org.id, name=project_name, namespace=namespace_for(prefix, slug, project_name))
     db.add(project)
+    audit.record(db, request, operator, "organization.create", org.name, organization_id=org.id,
+                 slug=org.slug, admin=admin.email)
     db.commit()
     return {"id": org.id, "name": org.name, "slug": org.slug, "project": project.name,
             "admin": {"email": admin.email, "temporary_password": password}}
@@ -247,3 +251,27 @@ def create_organization(body: NewOrganization, request: Request, operator: Platf
 def platform_capacity(request: Request, operator: PlatformAdmin, db: DB) -> dict:
     """How much of TAP's ceiling is handed out, across all tenants."""
     return capacity(db, request.app.state.platform)
+
+
+
+# Audit trail
+
+def _events(db: Session, organization_id: str | None, limit: int, before: int | None) -> list[dict]:
+    q = select(AuditEvent).order_by(AuditEvent.id.desc()).limit(min(max(limit, 1), 500))
+    if organization_id is not None:
+        q = q.where(AuditEvent.organization_id == organization_id)
+    if before:
+        q = q.where(AuditEvent.id < before)
+    return [audit.view(e) for e in db.scalars(q)]
+
+
+@router.get("/org/audit")
+def org_audit(admin: OrgAdmin, db: DB, limit: int = 100, before: int | None = None) -> list[dict]:
+    """Your organisation's activity, newest first. Page with `before` = the last id you saw."""
+    return _events(db, admin.organization_id, limit, before)
+
+
+@router.get("/admin/audit")
+def platform_audit(operator: PlatformAdmin, db: DB, limit: int = 100, before: int | None = None) -> list[dict]:
+    """Activity across every organisation, including failed sign-ins for unknown logins."""
+    return _events(db, None, limit, before)

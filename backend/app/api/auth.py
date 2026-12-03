@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from app import audit
 from app.deps import DB, CurrentUser
 from app.models import Project, User
 from app.security import DUMMY_HASH, issue_token, verify_password
@@ -39,8 +40,12 @@ def login(body: LoginRequest, request: Request, db: DB) -> dict:
     valid = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
     if not (user and valid):
         throttle.fail(email_key, ip_key)
+        audit.record(db, request, user, "auth.login_failed", email, actor_label=email[:254])
+        db.commit()
         raise HTTPException(401, "Email or password is incorrect.")
     throttle.reset(email_key)
+    audit.record(db, request, user, "auth.login", user.email)
+    db.commit()
     token = issue_token(settings.secret_key, user.id, user.organization_id, settings.jwt_lifetime_minutes)
     return {
         "access_token": token,

@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import services
-from app.deps import DB, OwnedProject, owned_resource
+from app import audit, services
+from app.deps import DB, CurrentUser, OwnedProject, owned_resource
 from app.metering import token_cost
-from app.models import Operation, Resource, TokenUsage
+from app.models import Operation, Project, Resource, TokenUsage
 from app.services import Platform
 
 router = APIRouter(tags=["resources"])
@@ -76,6 +76,11 @@ def refresh(db: Session, platform: Platform, r: Resource) -> Resource:
     return services.refresh(db, platform, r, healthy)
 
 
+def project_name(db: Session, r: Resource) -> str:
+    project = db.get(Project, r.project_id)
+    return project.name if project else "?"
+
+
 def register(kind: str, path: str, body_model: type[BaseModel], create) -> None:
     def list_(project: OwnedProject, db: DB, platform: PlatformDep) -> list[dict]:
         rows = db.scalars(
@@ -88,8 +93,15 @@ def register(kind: str, path: str, body_model: type[BaseModel], create) -> None:
                 refresh(db, platform, r)
         return [resource_view(db, platform, r) for r in rows]
 
-    def create_(project: OwnedProject, body: body_model, db: DB, platform: PlatformDep, response: Response) -> dict:  # type: ignore[valid-type]
+    def _audit(db: Session, request: Request, user: CurrentUser, verb: str, r: Resource, **detail) -> None:
+        audit.record(db, request, user, f"{kind}.{verb}", f"{project_name(db, r)}/{r.name}", **detail)
+        db.commit()
+
+    def create_(project: OwnedProject, body: body_model, db: DB, platform: PlatformDep, response: Response,  # type: ignore[valid-type]
+                request: Request, user: CurrentUser) -> dict:
         resource, operation = create(db, platform, project, body)
+        _audit(db, request, user, "create", resource, **{k: v for k, v in resource.spec.items()
+                                                       if k in ("flavour", "plan", "model")})
         response.status_code = 202
         return {"resource": resource_view(db, platform, resource), "operation": operation_view(operation)}
 
@@ -97,16 +109,23 @@ def register(kind: str, path: str, body_model: type[BaseModel], create) -> None:
         r = refresh(db, platform, owned_resource(db, project, resource_id, kind))
         return resource_view(db, platform, r, detail=True)
 
-    def delete_(project: OwnedProject, resource_id: str, db: DB, platform: PlatformDep) -> Response:
-        services.delete(db, platform, owned_resource(db, project, resource_id, kind))
+    def delete_(project: OwnedProject, resource_id: str, db: DB, platform: PlatformDep, request: Request,
+                user: CurrentUser) -> Response:
+        r = owned_resource(db, project, resource_id, kind)
+        services.delete(db, platform, r)
+        _audit(db, request, user, "delete", r)
         return Response(status_code=204)
 
-    def start_(project: OwnedProject, resource_id: str, db: DB, platform: PlatformDep) -> dict:
+    def start_(project: OwnedProject, resource_id: str, db: DB, platform: PlatformDep, request: Request,
+               user: CurrentUser) -> dict:
         r = services.set_running(db, platform, owned_resource(db, project, resource_id, kind), True)
+        _audit(db, request, user, "start", r)
         return resource_view(db, platform, r, detail=True)
 
-    def stop_(project: OwnedProject, resource_id: str, db: DB, platform: PlatformDep) -> dict:
+    def stop_(project: OwnedProject, resource_id: str, db: DB, platform: PlatformDep, request: Request,
+              user: CurrentUser) -> dict:
         r = services.set_running(db, platform, owned_resource(db, project, resource_id, kind), False)
+        _audit(db, request, user, "stop", r)
         return resource_view(db, platform, r, detail=True)
 
     base = f"/projects/{{project}}/{path}"
