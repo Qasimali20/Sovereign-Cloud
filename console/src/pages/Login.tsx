@@ -66,9 +66,11 @@ export function Login() {
             </Alert>
           )}
           <TextField
-            label="Email"
-            type="email"
+            label="Email or username"
+            type="text"
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
             autoFocus
             required
             value={email}
