@@ -72,6 +72,7 @@ class Model(BaseModel):
     description: str = ""
     params: str
     context: int
+    vision: bool = False  # accepts images in chat messages
     price_per_million: TokenPrices
     upstream: Upstream
 

@@ -12,7 +12,7 @@ first, the tokens already generated are estimated and still recorded: an abandon
 import json
 import time
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, Literal
 
 import anyio
 from fastapi import APIRouter, Request
@@ -27,15 +27,30 @@ from app.deps import DB, OwnedProject, bearer, owned_resource
 from app.metering import token_cost
 from app.model_backend import BackendError
 from app.models import Resource, TokenUsage
+from app.multimodal import MessageError, inspect
 from app.security import api_key_digest
 
 router = APIRouter(tags=["llm"])
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 
 
+class TextPart(BaseModel):
+    type: Literal["text"]
+    text: str = Field(max_length=200_000)
+
+
+class ImageURL(BaseModel):
+    url: str = Field(max_length=12_000_000)  # an 8 MB image as base64, checked precisely by app.multimodal
+
+
+class ImagePart(BaseModel):
+    type: Literal["image_url"]
+    image_url: ImageURL
+
+
 class Message(BaseModel):
     role: str = Field(pattern="^(system|user|assistant)$")
-    content: str = Field(max_length=200_000)
+    content: str | list[TextPart | ImagePart] = Field(max_length=200_000)
 
 
 class PlaygroundRequest(BaseModel):
@@ -71,12 +86,18 @@ async def playground(project: OwnedProject, resource_id: str, body: PlaygroundRe
     if resource.status != "running" or model is None:
         return JSONResponse({"detail": "The endpoint is not running."}, status_code=409)
 
-    upstream: dict[str, Any] = {"messages": [m.model_dump() for m in body.messages]}
+    messages = [m.model_dump() for m in body.messages]
+    try:
+        checked = inspect(messages)
+    except MessageError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=400)
+    if checked.images and not model.vision:
+        return JSONResponse({"detail": f"{model.name} does not accept images. Use a vision model."}, status_code=400)
+    upstream: dict[str, Any] = {"messages": messages}
     if body.max_tokens:
         upstream["max_tokens"] = body.max_tokens
     if body.temperature is not None:
         upstream["temperature"] = body.temperature
-    prompt_text = "".join(m.content for m in body.messages)
 
     async def events() -> AsyncIterator[str]:
         text, usage, started = [], None, time.monotonic()
@@ -92,7 +113,7 @@ async def playground(project: OwnedProject, resource_id: str, body: PlaygroundRe
         except BackendError as exc:
             yield _sse({"type": "error", "message": str(exc)})
         finally:
-            input_tokens = (usage or {}).get("prompt_tokens") or _estimate_tokens(prompt_text)
+            input_tokens = (usage or {}).get("prompt_tokens") or checked.estimated_tokens()
             output_tokens = (usage or {}).get("completion_tokens") or _estimate_tokens("".join(text))
             with anyio.CancelScope(shield=True):  # record even when the client has gone
                 await run_in_threadpool(_record_usage, request, resource, input_tokens, output_tokens, "playground")
@@ -154,6 +175,12 @@ async def chat_completions(request: Request, platform: PlatformDep):
     if requested and requested != resource.spec["model"]:
         return _openai_error(404, f"This key serves `{resource.spec['model']}`, not `{requested}`.",
                              code="model_not_found")
+    try:
+        checked = inspect(body["messages"])
+    except MessageError as exc:
+        return _openai_error(400, str(exc))
+    if checked.images and not model.vision:
+        return _openai_error(400, f"`{resource.spec['model']}` does not accept images.", code="images_not_supported")
     public_model = resource.spec["model"]
     stream = bool(body.get("stream"))
     wants_usage = bool((body.get("stream_options") or {}).get("include_usage"))
@@ -170,8 +197,6 @@ async def chat_completions(request: Request, platform: PlatformDep):
         reply["model"] = public_model
         return reply
 
-    prompt_text = json.dumps(body.get("messages"))
-
     async def chunks() -> AsyncIterator[str]:
         text, usage = [], None
         try:
@@ -187,7 +212,7 @@ async def chat_completions(request: Request, platform: PlatformDep):
         except BackendError as exc:
             yield _sse({"error": {"message": str(exc), "type": "server_error", "code": "upstream_unavailable"}})
         finally:
-            input_tokens = (usage or {}).get("prompt_tokens") or _estimate_tokens(prompt_text)
+            input_tokens = (usage or {}).get("prompt_tokens") or checked.estimated_tokens()
             output_tokens = (usage or {}).get("completion_tokens") or _estimate_tokens("".join(text))
             with anyio.CancelScope(shield=True):
                 await run_in_threadpool(_record_usage, request, resource, input_tokens, output_tokens, "api")

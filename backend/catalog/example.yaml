@@ -53,6 +53,7 @@ models:
     description: Vision-language model for images, documents and screenshots
     params: 30B MoE
     context: 16384
+    vision: true
     price_per_million: {input: 56, output: 170}
     upstream:
       model: qwen3-vl-30b-a3b-fp8
