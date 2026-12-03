@@ -186,3 +186,27 @@ export interface Usage {
   workloads: { compute: number; llm: number; total: number };
   total: number;
 }
+
+/** One audit-trail entry (backend/app/audit.py). */
+export interface AuditEvent {
+  id: number;
+  at: number;
+  actor: string;
+  action: string;
+  target: string;
+  detail: Record<string, unknown>;
+  ip: string;
+}
+
+/** A request for a service that is not self-service yet (backend/app/api/requests.py). */
+export interface AccessRequest {
+  id: string;
+  service: string;
+  message: string;
+  status: "open" | "handled";
+  requester: string;
+  created_at: number;
+  handled_at: number | null;
+  /** Present in the platform operators' queue only. */
+  organization?: string;
+}

@@ -7,7 +7,9 @@ import { brand } from "../theme";
 import { TmcLogo } from "./Brand";
 import { CopyField } from "./ui";
 
-const MIN = 8;
+// Mirrors backend/app/passwords.py: the API applies the full policy and explains any rejection.
+const MIN = 10;
+const RULE = "At least 10 characters. Avoid common passwords and your username or organisation name.";
 
 /** Current, new and confirm fields. Calls onDone after the password has changed. */
 function PasswordFields({ onDone, onCancel, submitLabel }: { onDone: () => void; onCancel?: () => void; submitLabel: string }) {
@@ -37,7 +39,7 @@ function PasswordFields({ onDone, onCancel, submitLabel }: { onDone: () => void;
           value={current} onChange={(e) => setCurrent(e.target.value)} />
         <TextField label="New password" type="password" autoComplete="new-password" required
           value={next} onChange={(e) => setNext(e.target.value)}
-          error={tooShort} helperText={`At least ${MIN} characters`} />
+          error={tooShort} helperText={tooShort ? `${MIN - next.length} more characters needed. ${RULE}` : RULE} />
         <TextField label="Confirm new password" type="password" autoComplete="new-password" required
           value={confirm} onChange={(e) => setConfirm(e.target.value)}
           error={mismatch} helperText={mismatch ? "The passwords do not match" : " "} />

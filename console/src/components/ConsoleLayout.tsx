@@ -23,6 +23,7 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
+  Chip,
   ListSubheader,
   Menu,
   MenuItem,
@@ -36,6 +37,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { signOut } from "../api/client";
 import { useMe, useResources } from "../api/hooks";
+import { useAccessRequestQueue } from "../api/security";
 import { KINDS } from "../kinds";
 import { useProject } from "../project";
 import { ALL_SERVICES, PINNED, TIERS } from "../services";
@@ -46,7 +48,7 @@ import { Loading } from "./ui";
 
 const DRAWER = 256;
 
-function NavItem({ label, icon: Icon, to }: { label: string; icon: SvgIconComponent; to: string }) {
+function NavItem({ label, icon: Icon, to, count = 0 }: { label: string; icon: SvgIconComponent; to: string; count?: number }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const selected = to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
@@ -66,8 +68,19 @@ function NavItem({ label, icon: Icon, to }: { label: string; icon: SvgIconCompon
         <Icon sx={{ fontSize: 19 }} />
       </ListItemIcon>
       <ListItemText primary={label} slotProps={{ primary: { noWrap: true, sx: { fontSize: 13.5 } } }} />
+      {count > 0 && (
+        <Chip size="small" color="primary" label={count} aria-label={`${count} open`}
+          sx={{ height: 18, fontSize: 11, fontWeight: 700, "& .MuiChip-label": { px: 0.75 } }} />
+      )}
     </ListItemButton>
   );
+}
+
+/** Customers entry for platform operators, with the number of open access requests (one query, shared cache). */
+function CustomersNavItem() {
+  const { data } = useAccessRequestQueue();
+  const open = data?.filter((r) => r.status === "open").length ?? 0;
+  return <NavItem label="Customers" icon={ApartmentOutlined} to="/customers" count={open} />;
 }
 
 function Section({ title }: { title: string }) {
@@ -90,7 +103,7 @@ function Navigation() {
         <NavItem label="All products" icon={AppsOutlined} to="/products" />
         <NavItem label="Billing" icon={ReceiptLongOutlined} to="/billing" />
         {me?.role === "admin" && <NavItem label="Organisation" icon={GroupsOutlined} to="/organisation" />}
-        {me?.is_platform_admin && <NavItem label="Customers" icon={ApartmentOutlined} to="/customers" />}
+        {me?.is_platform_admin && <CustomersNavItem />}
       </List>
       <Divider sx={{ mt: 1 }} />
       <List dense disablePadding>

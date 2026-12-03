@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -14,15 +15,19 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { useState, type FormEvent } from "react";
 
 import { useCreateCustomer, useCustomers } from "../api/accounts";
 import { useMe } from "../api/hooks";
+import { useAccessRequestQueue, useHandleRequest } from "../api/security";
+import { AuditTable } from "../components/AuditTable";
 import { TemporaryPassword } from "../components/Password";
 import { Loading, PageHeader, Panel } from "../components/ui";
-import { formatDate } from "../format";
+import { formatDate, fullDateTime, relativeTime } from "../format";
+import { serviceName } from "../services";
 
 const SHORT_NAME = /^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$/;
 const EMPTY = { name: "", slug: "", admin_email: "", admin_name: "", project: "" };
@@ -114,6 +119,67 @@ function NewCustomerDialog({ open, onClose }: { open: boolean; onClose: () => vo
   );
 }
 
+function AccessRequestQueue() {
+  const { data, isLoading, error } = useAccessRequestQueue();
+  const handle = useHandleRequest();
+  // Open requests first, each group newest first (the API already sorts by date).
+  const rows = [...(data ?? [])].sort((a, b) => Number(a.status === "handled") - Number(b.status === "handled"));
+  const open = rows.filter((r) => r.status === "open").length;
+  return (
+    <Panel
+      title={open ? `Access requests (${open} open)` : "Access requests"}
+      subtitle="Customers asking for services that are not self-service yet. Follow up, then mark them handled."
+    >
+      {error && <Alert severity="error">{error.message}</Alert>}
+      {handle.error && <Alert severity="error" sx={{ mb: 1 }}>{handle.error.message}</Alert>}
+      {isLoading ? (
+        <Loading />
+      ) : rows.length === 0 ? (
+        <Typography variant="body2" color="text.secondary">
+          No requests yet.
+        </Typography>
+      ) : (
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>Organisation</TableCell>
+              <TableCell>Requested by</TableCell>
+              <TableCell>Service</TableCell>
+              <TableCell>Message</TableCell>
+              <TableCell>When</TableCell>
+              <TableCell align="right">Status</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.id} hover sx={{ opacity: r.status === "handled" ? 0.6 : 1 }}>
+                <TableCell sx={{ fontWeight: 500 }}>{r.organization}</TableCell>
+                <TableCell sx={{ wordBreak: "break-all" }}>{r.requester}</TableCell>
+                <TableCell>{serviceName(r.service)}</TableCell>
+                <TableCell sx={{ maxWidth: 280, whiteSpace: "pre-wrap" }}>{r.message || "—"}</TableCell>
+                <TableCell>
+                  <Tooltip title={fullDateTime(r.created_at)}>
+                    <span>{relativeTime(r.created_at)}</span>
+                  </Tooltip>
+                </TableCell>
+                <TableCell align="right">
+                  {r.status === "open" ? (
+                    <Button size="small" variant="outlined" disabled={handle.isPending} onClick={() => handle.mutate(r.id)}>
+                      Mark handled
+                    </Button>
+                  ) : (
+                    <Chip size="small" label="Handled" />
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </Panel>
+  );
+}
+
 function suggest(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32).replace(/-+$/, "");
 }
@@ -167,6 +233,10 @@ export function Customers() {
             </TableBody>
           </Table>
         )}
+      </Panel>
+      <AccessRequestQueue />
+      <Panel title="Activity" subtitle="Every organisation's sign-ins and changes, including failed sign-ins for unknown logins.">
+        <AuditTable scope="admin" />
       </Panel>
       <NewCustomerDialog open={creating} onClose={() => setCreating(false)} />
     </>

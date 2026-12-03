@@ -27,6 +27,7 @@ import { useState, type FormEvent } from "react";
 import { useOrgUsers, useProjectActions, useUserActions } from "../api/accounts";
 import { useMe } from "../api/hooks";
 import type { OrgUser } from "../api/types";
+import { AuditTable } from "../components/AuditTable";
 import { TemporaryPassword } from "../components/Password";
 import { ConfirmDialog, Loading, PageHeader, Panel } from "../components/ui";
 import { formatDate } from "../format";
@@ -322,9 +323,12 @@ export function Organisation() {
   }
   return (
     <>
-      <PageHeader title="Organisation" subtitle={`Users and projects of ${me.organization.name}.`} />
+      <PageHeader title="Organisation" subtitle={`Users, projects and activity of ${me.organization.name}.`} />
       <Users />
       <Projects />
+      <Panel title="Activity" subtitle="Sign-ins and every change to users, projects and resources, newest first.">
+        <AuditTable scope="org" />
+      </Panel>
     </>
   );
 }

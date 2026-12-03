@@ -152,3 +152,8 @@ export const TIERS: Tier[] = [
 
 export const ALL_SERVICES: Service[] = TIERS.flatMap((t) => t.services);
 export const PINNED: Service[] = [VM_SERVICE, DB_SERVICE, LLM_SERVICE];
+
+/** A catalogue service's display name from its short name; unknown names are shown as they are. */
+export function serviceName(slug: string): string {
+  return ALL_SERVICES.find((s) => s.slug === slug)?.name ?? slug;
+}
