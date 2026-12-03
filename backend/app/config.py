@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     max_llm_endpoints_per_project: int = 5
     metering_interval_seconds: int = 60
 
+    # Incoming webhook (Slack, Teams, Google Chat) told about new access requests. Empty: none.
+    notify_webhook: str = ""
+
     allowed_origins: list[str] = []
     login_attempts_per_minute: int = 10
     api_key_requests_per_minute: int = 60
