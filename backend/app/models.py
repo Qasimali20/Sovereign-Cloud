@@ -112,3 +112,38 @@ class TokenUsage(Base):
     input_tokens: Mapped[int] = mapped_column(Integer)
     output_tokens: Mapped[int] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(String(16))  # playground | api
+
+
+class AuditEvent(Base):
+    """Append-only record of who did what. Never updated or deleted by the application."""
+
+    __tablename__ = "audit_events"
+    __table_args__ = (Index("ix_audit_events_org_at", "organization_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    created_at: Mapped[float] = mapped_column(Float, default=now)
+    # Null for events with no organisation yet (a failed sign-in for an unknown login).
+    organization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(String(32), nullable=True)  # kept even if the user is removed
+    actor: Mapped[str] = mapped_column(String(254))  # login at the time, so the record reads on its own
+    action: Mapped[str] = mapped_column(String(48))  # e.g. vm.create, user.reset_password, auth.login_failed
+    target: Mapped[str] = mapped_column(String(200), default="")
+    detail: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    ip: Mapped[str] = mapped_column(String(64), default="")
+
+
+class AccessRequest(Base):
+    """A tenant asking for a service that is not self-service yet."""
+
+    __tablename__ = "access_requests"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    requester: Mapped[str] = mapped_column(String(254))
+    service: Mapped[str] = mapped_column(String(64))
+    message: Mapped[str] = mapped_column(String(2000), default="")
+    status: Mapped[str] = mapped_column(String(16), default="open")  # open | handled
+    created_at: Mapped[float] = mapped_column(Float, default=now)
+    handled_at: Mapped[float | None] = mapped_column(Float, nullable=True)
