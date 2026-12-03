@@ -182,6 +182,7 @@ def create_llm(db: Session, platform: Platform, project: Project, name: str,
     key = new_api_key()
     spec = {
         "model": model.id, "model_name": model.name, "params": model.params, "context": model.context,
+        "model_kind": model.kind, "dimensions": model.dimensions,
         "price_per_million": model.price_per_million.model_dump(), "desired": "running",
     }
     return _record(db, project, "llm", name, k8s_name(name), spec,

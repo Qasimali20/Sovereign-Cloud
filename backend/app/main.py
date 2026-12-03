@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import accounts, auth, catalog, chat, notifications, operations, requests, resources
+from app.api import accounts, auth, catalog, chat, embeddings, notifications, operations, requests, resources
 from app.catalog import load_catalog
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
@@ -92,6 +92,6 @@ def create_app(
     def healthz() -> dict:
         return {"ok": True}
 
-    for module in (auth, accounts, catalog, resources, operations, chat, requests, notifications):
+    for module in (auth, accounts, catalog, resources, operations, chat, embeddings, requests, notifications):
         app.include_router(module.router, prefix="/v1")
     return app

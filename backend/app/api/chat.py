@@ -85,6 +85,8 @@ async def playground(project: OwnedProject, resource_id: str, body: PlaygroundRe
     model = _model_for(platform, resource)
     if resource.status != "running" or model is None:
         return JSONResponse({"detail": "The endpoint is not running."}, status_code=409)
+    if model.kind != "chat":
+        return JSONResponse({"detail": "This endpoint serves embeddings; use the embeddings tester."}, status_code=400)
 
     messages = [m.model_dump() for m in body.messages]
     try:
@@ -165,6 +167,9 @@ async def chat_completions(request: Request, platform: PlatformDep):
     if resource.status != "running":
         return _openai_error(409, "This endpoint is not running. Start it in the console.", code="endpoint_stopped")
     model = _model_for(platform, resource)
+    if model is not None and model.kind != "chat":
+        return _openai_error(400, f"`{resource.spec['model']}` is an embedding model. Use /v1/embeddings.",
+                             code="not_a_chat_model")
     try:
         body = await request.json()
     except ValueError:
