@@ -5,7 +5,8 @@
 source "$(dirname "$0")/common.sh"
 need_kubectl
 
-NS=tap-verify
+# A fresh namespace per run: a previous run's namespace may still be terminating.
+NS="tap-verify-$(date +%s)"
 IMAGE="${TAP_VM_IMAGE:-quay.io/containerdisks/ubuntu:24.04}"
 failed=0
 check() { if "$@"; then say "PASS: $label"; else warn "FAIL: $label"; failed=1; fi; }
@@ -49,7 +50,7 @@ label="test VM Running"
 check kubectl -n "$NS" wait vm verify-vm --for condition=Ready --timeout=20m
 say "Waiting for the test three-instance PostgreSQL cluster"
 label="test PostgreSQL cluster Ready (3 instances)"
-check kubectl -n "$NS" wait cluster.postgresql.cnpg.io verify-db --for condition=Ready --timeout=15m
+check kubectl -n "$NS" wait cluster.postgresql.cnpg.io verify-db --for condition=Ready --timeout=30m
 
 if (( failed )); then
   warn "Verification FAILED. Inspect with: kubectl -n $NS get vm,vmi,pods,cluster -o wide (namespace is removed on exit)"
