@@ -68,6 +68,8 @@ class Resource(Base):
     # LLM endpoints only: the key is looked up by hash and kept encrypted so the console can show it again.
     api_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     api_key_encrypted: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Who created it: told when it becomes ready or fails. Kept as an id so removing the user keeps the resource.
+    created_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[float] = mapped_column(Float, default=now)
     deleted_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
@@ -147,3 +149,19 @@ class AccessRequest(Base):
     status: Mapped[str] = mapped_column(String(16), default="open")  # open | handled
     created_at: Mapped[float] = mapped_column(Float, default=now)
     handled_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class Notification(Base):
+    """Something a user should know about, shown under the bell in the console."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_user_created", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[float] = mapped_column(Float, default=now)
+    level: Mapped[str] = mapped_column(String(16), default="info")  # info | success | warning | error
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(String(1000), default="")
+    link: Mapped[str] = mapped_column(String(200), default="")  # a console path, e.g. /vms/<id>
+    read_at: Mapped[float | None] = mapped_column(Float, nullable=True)
