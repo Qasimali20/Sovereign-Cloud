@@ -47,7 +47,7 @@ models:
     price_per_million: {input: 55, output: 170}
     upstream:
       model: qwen3.6-35b-a3b-fp8
-      replicas: [http://model-host-a:8001/v1, http://model-host-b:8002/v1]
+      replicas: [http://model-host-a:8001/v1]
       max_tokens: 8192
       extra: {chat_template_kwargs: {enable_thinking: false}, top_k: 20, presence_penalty: 1.5}
 
@@ -59,19 +59,8 @@ models:
     price_per_million: {input: 42, output: 85}
     upstream:
       model: qwen-chat
-      replicas: [http://model-host-d:8103/v1]
+      replicas: [http://model-host-b:8103/v1]
       max_tokens: 4096
-
-  - id: qwen3-coder-30b
-    name: Qwen3 Coder 30B
-    description: Code generation and agentic coding, 64K context
-    params: 30B MoE
-    context: 65536
-    price_per_million: {input: 55, output: 110}
-    upstream:
-      model: qwen3-coder-30b-a3b
-      replicas: [http://model-host-b:8003/v1]
-      max_tokens: 8192
 
   - id: qwen3-vl-30b
     name: Qwen3-VL 30B

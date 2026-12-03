@@ -7,8 +7,8 @@ need_kubectl
 VERSION="${CDI_VERSION:-$(latest_release kubevirt/containerized-data-importer)}"
 BASE="https://github.com/kubevirt/containerized-data-importer/releases/download/$VERSION"
 say "Installing CDI $VERSION"
-kubectl apply -f "$BASE/cdi-operator.yaml"
-kubectl apply -f "$BASE/cdi-cr.yaml"
+kubectl apply --server-side --force-conflicts -f "$BASE/cdi-operator.yaml"
+kubectl apply --server-side --force-conflicts -f "$BASE/cdi-cr.yaml"
 
 say "Waiting for CDI to be Available"
 kubectl wait cdi cdi --for condition=Available --timeout=20m

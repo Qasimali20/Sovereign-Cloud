@@ -8,8 +8,8 @@ need_kubectl
 VERSION="${KUBEVIRT_VERSION:-$(curl -fsSL https://storage.googleapis.com/kubevirt-prow/release/kubevirt/kubevirt/stable.txt)}"
 BASE="https://github.com/kubevirt/kubevirt/releases/download/$VERSION"
 say "Installing KubeVirt $VERSION"
-kubectl apply -f "$BASE/kubevirt-operator.yaml"
-kubectl apply -f "$BASE/kubevirt-cr.yaml"
+kubectl apply --server-side --force-conflicts -f "$BASE/kubevirt-operator.yaml"
+kubectl apply --server-side --force-conflicts -f "$BASE/kubevirt-cr.yaml"
 
 say "Waiting for KubeVirt to be Available (pulls images; slow on Wi-Fi)"
 kubectl -n kubevirt wait kubevirt kubevirt --for condition=Available --timeout=30m
