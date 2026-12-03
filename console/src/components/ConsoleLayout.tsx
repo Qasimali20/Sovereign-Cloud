@@ -176,17 +176,18 @@ function GlobalSearch() {
   const pid = project?.id ?? "";
   const vms = useResources(pid, "vm").data ?? [];
   const dbs = useResources(pid, "database").data ?? [];
+  const vdbs = useResources(pid, "vectordb").data ?? [];
   const llms = useResources(pid, "llm").data ?? [];
   const options = useMemo<SearchOption[]>(
     () => [
-      ...[...vms, ...dbs, ...llms].map((r) => ({
+      ...[...vms, ...dbs, ...vdbs, ...llms].map((r) => ({
         label: r.name,
         group: KINDS[r.kind].title,
         to: `/${KINDS[r.kind].path}/${r.id}`,
       })),
       ...ALL_SERVICES.map((s) => ({ label: s.name, group: "Products", to: s.route })),
     ],
-    [vms, dbs, llms],
+    [vms, dbs, vdbs, llms],
   );
   return (
     <Autocomplete

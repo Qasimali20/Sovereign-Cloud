@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useCatalog, useCreate } from "../api/hooks";
-import type { Resource } from "../api/types";
+import type { Catalog, CatalogModel, Resource } from "../api/types";
+import { EmbeddingsTester } from "../components/EmbeddingsTester";
 import { ConnectionPending, ResourceDetail, ResourceList } from "../components/ResourcePages";
 import { Playground } from "../components/Playground";
 import { CodeBlock, CopyField, KeyValues, Loading, PageHeader, Panel } from "../components/ui";
@@ -13,6 +14,18 @@ import { useProjectId } from "../project";
 import { brand } from "../theme";
 
 const NAME = /^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$/;
+
+/** What a model is for: chat, chat with images, or embeddings. */
+function modelBadge(m: Pick<CatalogModel, "kind" | "vision" | "dimensions">): string {
+  if (m.kind === "embedding") return m.dimensions ? `Embeddings · ${m.dimensions} dims` : "Embeddings";
+  return m.vision ? "Chat · Vision" : "Chat";
+}
+
+/** An endpoint's model kind: recorded on the endpoint at creation, or looked up in the catalogue. */
+function isEmbedding(ep: Resource, catalog: Catalog | undefined): boolean {
+  const kind = ep.spec.model_kind ?? catalog?.models.find((m) => m.id === ep.spec.model)?.kind;
+  return kind === "embedding";
+}
 
 export function LlmList() {
   return (
@@ -60,7 +73,7 @@ export function LlmCreate() {
         </Alert>
       )}
       <Grid container spacing={1.5} sx={{ mb: 3 }}>
-        {catalog.models.map((m) => {
+        {[...catalog.models].sort((a, b) => Number(a.kind === "embedding") - Number(b.kind === "embedding")).map((m) => {
           const active = m.id === selected;
           return (
             <Grid key={m.id} size={{ xs: 12, sm: 6, md: 4 }}>
@@ -71,6 +84,12 @@ export function LlmCreate() {
                       <Typography sx={{ fontWeight: 600 }}>{m.name}</Typography>
                       <Chip size="small" label={m.params} sx={{ height: 20, fontSize: 11 }} />
                     </Stack>
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      label={modelBadge(m)}
+                      sx={{ height: 20, fontSize: 11, mb: 0.75, borderColor: m.kind === "embedding" ? brand.amber : brand.green }}
+                    />
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
                       {m.description}
                     </Typography>
@@ -79,7 +98,9 @@ export function LlmCreate() {
                         {contextLabel(m.context)} context
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        Rs {m.price_per_million.input} / Rs {m.price_per_million.output} per 1M
+                        {m.kind === "embedding"
+                          ? `Rs ${m.price_per_million.input} per 1M input`
+                          : `Rs ${m.price_per_million.input} / Rs ${m.price_per_million.output} per 1M`}
                       </Typography>
                     </Stack>
                   </CardContent>
@@ -109,7 +130,14 @@ export function LlmCreate() {
   );
 }
 
-function curlFor(endpoint: Resource): string {
+function curlFor(endpoint: Resource, embedding: boolean): string {
+  if (embedding)
+    return [
+      `curl ${endpoint.base_url}/embeddings \\`,
+      `  -H "Authorization: Bearer ${endpoint.api_key ?? "<your key>"}" \\`,
+      `  -H "Content-Type: application/json" \\`,
+      `  -d '{"model":"${String(endpoint.spec.model)}","input":["How do I open a bank account?"],"dimensions":1024}'`,
+    ].join("\n");
   return [
     `curl ${endpoint.base_url}/chat/completions \\`,
     `  -H "Authorization: Bearer ${endpoint.api_key ?? "<your key>"}" \\`,
@@ -119,50 +147,57 @@ function curlFor(endpoint: Resource): string {
 }
 
 export function LlmDetail() {
+  const { data: catalog } = useCatalog();
   return (
     <ResourceDetail kind="llm">
-      {(ep) => (
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12, md: 5 }}>
-            <Panel title="Configuration">
-              <KeyValues
-                items={[
-                  ["Model", String(ep.spec.model_name)],
-                  ["Parameters", String(ep.spec.params)],
-                  ["Context", `${contextLabel(Number(ep.spec.context))} tokens`],
-                ]}
-              />
-            </Panel>
-            <Panel title="Endpoint">
-              {ep.status === "running" && ep.base_url ? (
-                <>
-                  <CopyField label="Base URL" value={ep.base_url} />
-                  <CopyField label="Model" value={String(ep.spec.model)} />
-                  {ep.api_key && <CopyField label="API key" value={ep.api_key} secret />}
-                  <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
-                    OpenAI-compatible request
-                  </Typography>
-                  <CodeBlock code={curlFor(ep)} />
-                </>
-              ) : (
-                <ConnectionPending resource={ep} />
-              )}
-            </Panel>
-            <Panel title="Token usage" action={<Typography variant="caption" color="text.secondary">this endpoint · billed live</Typography>}>
-              <KeyValues
-                items={[
-                  ["Token cost", <Box component="span" sx={{ color: "primary.dark" }}>{rupees(ep.token_usage?.cost ?? 0)}</Box>],
-                  ["Input tokens", count(ep.token_usage?.input ?? 0)],
-                  ["Output tokens", count(ep.token_usage?.output ?? 0)],
-                ]}
-              />
-            </Panel>
+      {(ep) => {
+        const embedding = isEmbedding(ep, catalog);
+        return (
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 5 }}>
+              <Panel title="Configuration">
+                <KeyValues
+                  items={[
+                    ["Model", String(ep.spec.model_name)],
+                    ["Parameters", String(ep.spec.params)],
+                    ["Context", `${contextLabel(Number(ep.spec.context))} tokens`],
+                    ...(embedding && ep.spec.dimensions
+                      ? ([["Dimensions", `${String(ep.spec.dimensions)} (shorter on request)`]] as [string, string][])
+                      : []),
+                  ]}
+                />
+              </Panel>
+              <Panel title="Endpoint">
+                {ep.status === "running" && ep.base_url ? (
+                  <>
+                    <CopyField label="Base URL" value={ep.base_url} />
+                    <CopyField label="Model" value={String(ep.spec.model)} />
+                    {ep.api_key && <CopyField label="API key" value={ep.api_key} secret />}
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
+                      OpenAI-compatible request
+                    </Typography>
+                    <CodeBlock code={curlFor(ep, embedding)} />
+                  </>
+                ) : (
+                  <ConnectionPending resource={ep} />
+                )}
+              </Panel>
+              <Panel title="Token usage" action={<Typography variant="caption" color="text.secondary">this endpoint · billed live</Typography>}>
+                <KeyValues
+                  items={[
+                    ["Token cost", <Box component="span" sx={{ color: "primary.dark" }}>{rupees(ep.token_usage?.cost ?? 0)}</Box>],
+                    ["Input tokens", count(ep.token_usage?.input ?? 0)],
+                    ...(embedding ? [] : ([["Output tokens", count(ep.token_usage?.output ?? 0)]] as [string, string][])),
+                  ]}
+                />
+              </Panel>
+            </Grid>
+            <Grid size={{ xs: 12, md: 7 }}>
+              {embedding ? <EmbeddingsTester endpoint={ep} /> : <Playground endpoint={ep} />}
+            </Grid>
           </Grid>
-          <Grid size={{ xs: 12, md: 7 }}>
-            <Playground endpoint={ep} />
-          </Grid>
-        </Grid>
-      )}
+        );
+      }}
     </ResourceDetail>
   );
 }

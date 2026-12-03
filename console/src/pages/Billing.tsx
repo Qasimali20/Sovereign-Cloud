@@ -118,7 +118,7 @@ export function Billing() {
               name="Compute & database usage"
               detail={`${hours(compute.reduce((s, c) => s + c.vcpu_hours, 0))} vCPU-hours · ${hours(
                 compute.reduce((s, c) => s + c.memory_gb_hours, 0),
-              )} GB-hours (VMs + managed PostgreSQL)`}
+              )} GB-hours (VMs, managed PostgreSQL and vector databases)`}
               amount={usage.workloads.compute}
             />
             <Line name="Private LLM inference" detail="per token, across model endpoints" amount={usage.workloads.llm} />

@@ -1,6 +1,6 @@
 // Shapes returned by the TMC Cloud control plane (/v1). Mirrors backend/app/api/*.py.
 
-export type Kind = "vm" | "database" | "llm";
+export type Kind = "vm" | "database" | "vectordb" | "llm";
 export type ResourceStatus = "provisioning" | "running" | "stopping" | "stopped" | "error" | "deleted";
 export type OperationStatus = "running" | "succeeded" | "failed";
 
@@ -93,8 +93,12 @@ export interface CatalogModel {
   description: string;
   params: string;
   context: number;
+  /** "embedding" models serve /v1/embeddings instead of chat. */
+  kind?: "chat" | "embedding";
   /** Accepts images in chat messages. */
   vision?: boolean;
+  /** Embedding models: full vector size (shorter prefixes are valid, Matryoshka). */
+  dimensions?: number | null;
   price_per_million: TokenPrices;
 }
 
@@ -102,8 +106,10 @@ export interface Catalog {
   region: { id: string; name: string; zone: string };
   flavours: Flavour[];
   database_plans: DatabasePlan[];
+  /** PostgreSQL with pgvector, sized for in-memory vector indexes. */
+  vector_plans: DatabasePlan[];
   models: CatalogModel[];
-  price_book: { vm: UnitPrices; database: UnitPrices };
+  price_book: { vm: UnitPrices; database: UnitPrices; vectordb?: UnitPrices };
   hours_per_month: number;
 }
 
@@ -181,7 +187,7 @@ export interface ComputeUsage {
 
 export interface Usage {
   period: { start: number; end: number };
-  compute: Partial<Record<"vm" | "database", ComputeUsage>>;
+  compute: Partial<Record<"vm" | "database" | "vectordb", ComputeUsage>>;
   totals: { vcpu_hours: number; memory_gb_hours: number; storage_gb_hours: number; tokens: number };
   tokens: { input: number; output: number; cost: number };
   platform_charges: PlatformCharge[];
@@ -211,4 +217,13 @@ export interface AccessRequest {
   handled_at: number | null;
   /** Present in the platform operators' queue only. */
   organization?: string;
+}
+
+/** The console's embeddings tester (POST /v1/projects/{p}/llm/{id}/embed). */
+export interface EmbedResult {
+  dimensions: number;
+  preview: number[][];
+  similarity: number[][];
+  input_tokens: number;
+  cost: number;
 }

@@ -1,4 +1,4 @@
-// The TMC Cloud service catalogue: twenty services across six tiers. Three are live (provisioned through the API);
+// The TMC Cloud service catalogue: twenty services across six tiers. Four are live (provisioned through the API);
 // the rest have a product page with positioning text and a request-access action.
 
 import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
@@ -63,6 +63,16 @@ export const DB_SERVICE: Service = {
   live: true,
 };
 
+export const VECTOR_SERVICE: Service = {
+  slug: "vector-database",
+  name: "Vector Database",
+  tagline: "Managed pgvector similarity search",
+  description: "Three-node PostgreSQL clusters with pgvector and HNSW indexes, sized for retrieval workloads.",
+  icon: HubOutlined,
+  route: "/vector-databases",
+  live: true,
+};
+
 export const LLM_SERVICE: Service = {
   slug: "private-llm-inference",
   name: "Private LLM Inference",
@@ -99,8 +109,7 @@ export const TIERS: Tier[] = [
         "PostgreSQL hardened and audited for PCI DSS workloads, with encryption and access logging.", LockOutlined),
       planned("alloydb-omni", "AlloyDB Omni", "High-performance PostgreSQL",
         "AlloyDB Omni for analytical and transactional workloads that outgrow standard PostgreSQL.", StorageOutlined),
-      planned("vector-database", "Vector Database", "Managed pgvector similarity search",
-        "pgvector clusters sized for retrieval workloads, ready for your embeddings.", HubOutlined),
+      VECTOR_SERVICE,
       planned("managed-devops", "Managed DevOps", "Source, CI/CD & registry",
         "Git hosting, pipelines and a container registry that never leave your environment.", CodeOutlined),
       planned("api-management", "API Management", "Gateway for open banking & gov APIs",
@@ -151,7 +160,7 @@ export const TIERS: Tier[] = [
 ];
 
 export const ALL_SERVICES: Service[] = TIERS.flatMap((t) => t.services);
-export const PINNED: Service[] = [VM_SERVICE, DB_SERVICE, LLM_SERVICE];
+export const PINNED: Service[] = [VM_SERVICE, DB_SERVICE, VECTOR_SERVICE, LLM_SERVICE];
 
 /** A catalogue service's display name from its short name; unknown names are shown as they are. */
 export function serviceName(slug: string): string {

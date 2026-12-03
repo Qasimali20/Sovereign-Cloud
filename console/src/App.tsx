@@ -7,7 +7,14 @@ import { ForcedPasswordChange } from "./components/Password";
 import { Loading, PageHeader } from "./components/ui";
 import { Billing } from "./pages/Billing";
 import { Customers } from "./pages/Customers";
-import { DatabaseCreate, DatabaseDetail, DatabaseList } from "./pages/Databases";
+import {
+  DatabaseCreate,
+  DatabaseDetail,
+  DatabaseList,
+  VectorDatabaseCreate,
+  VectorDatabaseDetail,
+  VectorDatabaseList,
+} from "./pages/Databases";
 import { Home } from "./pages/Home";
 import { LlmCreate, LlmDetail, LlmList } from "./pages/Llm";
 import { Login } from "./pages/Login";
@@ -50,6 +57,9 @@ export function App() {
         <Route path="databases" element={<DatabaseList />} />
         <Route path="databases/new" element={<DatabaseCreate />} />
         <Route path="databases/:id" element={<DatabaseDetail />} />
+        <Route path="vector-databases" element={<VectorDatabaseList />} />
+        <Route path="vector-databases/new" element={<VectorDatabaseCreate />} />
+        <Route path="vector-databases/:id" element={<VectorDatabaseDetail />} />
         <Route path="llm" element={<LlmList />} />
         <Route path="llm/new" element={<LlmCreate />} />
         <Route path="llm/:id" element={<LlmDetail />} />

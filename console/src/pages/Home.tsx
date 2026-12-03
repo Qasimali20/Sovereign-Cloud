@@ -11,7 +11,7 @@ import { billTiers, ProportionBar, TierLegend } from "../components/BillSummary"
 import { IconTile } from "../components/ui";
 import { count, hours, rupees } from "../format";
 import { useProject } from "../project";
-import { ALL_SERVICES, DB_SERVICE, LLM_SERVICE, PINNED, VM_SERVICE } from "../services";
+import { ALL_SERVICES, DB_SERVICE, LLM_SERVICE, PINNED, VECTOR_SERVICE, VM_SERVICE } from "../services";
 import { brand } from "../theme";
 
 /** A count on Home. With `to`, the whole card opens that list (keyboard-accessible, real link). */
@@ -76,6 +76,7 @@ export function Home() {
   const { data: usage } = useUsage(pid);
   const vms = useResources(pid, "vm").data;
   const dbs = useResources(pid, "database").data;
+  const vdbs = useResources(pid, "vectordb").data;
   const llms = useResources(pid, "llm").data;
   const tiers = usage ? billTiers(usage) : [];
 
@@ -89,16 +90,19 @@ export function Home() {
       </Typography>
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, sm: 4, lg: 2.4 }}>
           <CountTile value={vms?.length ?? "–"} label="Virtual machines" icon={<VM_SERVICE.icon />} to="/vms" />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, sm: 4, lg: 2.4 }}>
           <CountTile value={dbs?.length ?? "–"} label="Managed databases" icon={<DB_SERVICE.icon />} to="/databases" />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, sm: 4, lg: 2.4 }}>
+          <CountTile value={vdbs?.length ?? "–"} label="Vector databases" icon={<VECTOR_SERVICE.icon />} to="/vector-databases" />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 6, lg: 2.4 }}>
           <CountTile value={llms?.length ?? "–"} label="Model endpoints" icon={<LLM_SERVICE.icon />} to="/llm" />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, lg: 2.4 }}>
           <CountTile value={catalog?.region.id ?? "–"} label="Region" icon={<Public />} />
         </Grid>
       </Grid>
@@ -157,9 +161,9 @@ export function Home() {
       </Typography>
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {PINNED.map((s) => (
-          <Grid key={s.slug} size={{ xs: 12, md: 4 }}>
-            <Card sx={{ borderColor: brand.green, borderWidth: 1.5 }}>
-              <CardActionArea component={RouterLink} to={`${s.route}/new`}>
+          <Grid key={s.slug} size={{ xs: 12, sm: 6, lg: 3 }}>
+            <Card sx={{ borderColor: brand.green, borderWidth: 1.5, height: "100%" }}>
+              <CardActionArea component={RouterLink} to={`${s.route}/new`} sx={{ height: "100%" }}>
                 <CardContent sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                   <IconTile>
                     <s.icon />

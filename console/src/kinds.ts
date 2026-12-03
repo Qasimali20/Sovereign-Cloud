@@ -27,6 +27,14 @@ export const KINDS: Record<Kind, KindInfo> = {
     plural: "managed databases",
     createLabel: "Create Database",
   },
+  vectordb: {
+    kind: "vectordb",
+    path: "vector-databases",
+    title: "Vector Database",
+    noun: "Vector database",
+    plural: "vector databases",
+    createLabel: "Create Vector database",
+  },
   llm: {
     kind: "llm",
     path: "llm",
