@@ -31,8 +31,8 @@ export function Login() {
     <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) minmax(0, 1fr)" }, minHeight: "100vh" }}>
       <Box
         sx={{
-          bgcolor: brand.ink,
-          color: "#fff",
+          bgcolor: brand.hero,
+          color: brand.heroText,
           display: { xs: "none", md: "flex" },
           flexDirection: "column",
           justifyContent: "center",
@@ -45,7 +45,7 @@ export function Login() {
         <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1.15, maxWidth: 460 }}>
           Sovereign Cloud, engineered for what's next.
         </Typography>
-        <Typography sx={{ mt: 2, color: "#B9CFC8", maxWidth: 420 }}>
+        <Typography sx={{ mt: 2, color: brand.heroMuted, maxWidth: 420 }}>
           Provision compute and managed services on infrastructure you control — through one console.
         </Typography>
       </Box>

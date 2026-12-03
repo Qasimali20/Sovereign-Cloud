@@ -78,14 +78,14 @@ export function Billing() {
         title="Billing & consumption"
         subtitle={`Billing period ${billingPeriod(usage.period.start, usage.period.end)} · project ${project?.name}`}
       />
-      <Card sx={{ bgcolor: brand.ink, color: "#fff", border: "none", mb: 2 }}>
+      <Card sx={{ bgcolor: brand.hero, color: brand.heroText, border: "none", mb: 2 }}>
         <CardContent sx={{ p: 3 }}>
-          <Stack direction="row" sx={{ alignItems: "center", gap: 1, color: "#B9CFC8" }}>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1, color: brand.heroMuted }}>
             <ReceiptLongOutlined fontSize="small" />
             <Typography variant="body2">Estimated charges this period</Typography>
           </Stack>
           <Typography sx={{ fontSize: 36, fontWeight: 700, color: brand.green }}>{rupees(usage.total)}</Typography>
-          <Typography variant="body2" sx={{ color: "#D7E5E0", mb: 2 }}>
+          <Typography variant="body2" sx={{ color: brand.heroSubtle, mb: 2 }}>
             One bill — networking, compute and AI, consolidated.
           </Typography>
           <ProportionBar tiers={tiers} />

@@ -46,7 +46,7 @@ function Thumbnail({ image, onRemove, size = 56 }: { image: Attachment; onRemove
           size="small"
           aria-label={`Remove ${image.name}`}
           onClick={onRemove}
-          sx={{ position: "absolute", top: -8, right: -8, p: 0.25, bgcolor: "#fff", boxShadow: 1, "&:hover": { bgcolor: "#fff" } }}
+          sx={{ position: "absolute", top: -8, right: -8, p: 0.25, bgcolor: brand.surface, boxShadow: 1, "&:hover": { bgcolor: brand.surface } }}
         >
           <Close sx={{ fontSize: 14 }} />
         </IconButton>
@@ -207,7 +207,7 @@ export function Playground({ endpoint }: { endpoint: Resource }) {
                     fontSize: 11,
                     fontWeight: 700,
                     color: "#fff",
-                    bgcolor: turn.role === "user" ? brand.ink : brand.green,
+                    bgcolor: turn.role === "user" ? brand.hero : brand.green,
                   }}
                 >
                   {turn.role === "user" ? "Y" : "AI"}

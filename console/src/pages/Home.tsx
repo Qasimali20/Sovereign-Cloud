@@ -178,12 +178,12 @@ export function Home() {
         ))}
       </Grid>
 
-      <Card sx={{ bgcolor: brand.ink, color: "#fff", border: "none" }}>
+      <Card sx={{ bgcolor: brand.hero, color: brand.heroText, border: "none" }}>
         <CardContent sx={{ display: "flex", alignItems: "center", gap: 2, p: 2.5, "&:last-child": { pb: 2.5 } }}>
           <CloudOutlined sx={{ fontSize: 32 }} />
           <Box sx={{ flex: 1 }}>
             <Typography sx={{ fontWeight: 600 }}>Explore the full catalogue</Typography>
-            <Typography variant="body2" sx={{ color: "#B9CFC8" }}>
+            <Typography variant="body2" sx={{ color: brand.heroMuted }}>
               {ALL_SERVICES.length} sovereign services across infrastructure, data, AI and operations.
             </Typography>
           </Box>

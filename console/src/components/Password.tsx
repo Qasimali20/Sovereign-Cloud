@@ -62,7 +62,7 @@ function PasswordFields({ onDone, onCancel, submitLabel }: { onDone: () => void;
 export function ForcedPasswordChange({ onDone }: { onDone: () => void }) {
   return (
     <Stack sx={{ minHeight: "100vh", alignItems: "center", justifyContent: "center", px: 3, bgcolor: brand.greenTint }}>
-      <Box sx={{ width: "100%", maxWidth: 400, bgcolor: "#fff", border: `1px solid ${brand.line}`, borderRadius: 2, p: 4 }}>
+      <Box sx={{ width: "100%", maxWidth: 400, bgcolor: brand.surface, border: `1px solid ${brand.line}`, borderRadius: 2, p: 4 }}>
         <Box sx={{ mb: 3 }}>
           <TmcLogo height={26} />
         </Box>

@@ -13,7 +13,7 @@ function inline(text: string): ReactNode[] {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <b key={i}>{part.slice(2, -2)}</b>;
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
       return (
-        <Box key={i} component="code" sx={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: "0.9em", bgcolor: "#F1F4F2", px: 0.5, borderRadius: 0.5 }}>
+        <Box key={i} component="code" sx={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: "0.9em", bgcolor: brand.muted, px: 0.5, borderRadius: 0.5 }}>
           {part.slice(1, -1)}
         </Box>
       );
@@ -86,7 +86,7 @@ export function Markdown({ text }: { text: string }) {
             );
           case "code":
             return (
-              <Box key={i} component="pre" sx={{ bgcolor: brand.ink, color: "#E6F2DA", p: 1.5, borderRadius: 1.5, overflowX: "auto", fontSize: 12.5 }}>
+              <Box key={i} component="pre" sx={{ bgcolor: brand.codeBg, color: brand.codeText, p: 1.5, borderRadius: 1.5, overflowX: "auto", fontSize: 12.5 }}>
                 {block.text}
               </Box>
             );

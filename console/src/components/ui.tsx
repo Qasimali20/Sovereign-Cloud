@@ -113,12 +113,12 @@ export function Panel({
 }
 
 const STATUS: Record<ResourceStatus, { label: string; color: string; bg: string }> = {
-  running: { label: "Running", color: "#2F6B12", bg: brand.greenSoft },
-  provisioning: { label: "Provisioning", color: "#8A5A00", bg: "#FFF4E0" },
-  stopping: { label: "Stopping", color: "#8A5A00", bg: "#FFF4E0" },
-  stopped: { label: "Stopped", color: brand.inkSoft, bg: "#EEF1F0" },
-  error: { label: "Error", color: "#A12B2B", bg: "#FDECEC" },
-  deleted: { label: "Deleted", color: brand.inkSoft, bg: "#EEF1F0" },
+  running: { label: "Running", color: brand.okText, bg: brand.greenSoft },
+  provisioning: { label: "Provisioning", color: brand.warnText, bg: brand.warnBg },
+  stopping: { label: "Stopping", color: brand.warnText, bg: brand.warnBg },
+  stopped: { label: "Stopped", color: brand.inkSoft, bg: brand.muted },
+  error: { label: "Error", color: brand.errText, bg: brand.errBg },
+  deleted: { label: "Deleted", color: brand.inkSoft, bg: brand.muted },
 };
 
 export function StatusChip({ status }: { status: ResourceStatus }) {
@@ -234,11 +234,11 @@ export function KeyValues({ items }: { items: [string, ReactNode][] }) {
 
 export function CodeBlock({ code }: { code: string }) {
   return (
-    <Box sx={{ position: "relative", bgcolor: brand.ink, color: "#E6F2DA", borderRadius: 1.5, p: 1.5, pr: 5 }}>
+    <Box sx={{ position: "relative", bgcolor: brand.codeBg, color: brand.codeText, borderRadius: 1.5, p: 1.5, pr: 5 }}>
       <Box component="pre" sx={{ m: 0, fontSize: 12, lineHeight: 1.6, overflowX: "auto", fontFamily: "ui-monospace, Menlo, monospace" }}>
         {code}
       </Box>
-      <Box sx={{ position: "absolute", top: 6, right: 6, "& .MuiIconButton-root": { color: "#E6F2DA" } }}>
+      <Box sx={{ position: "absolute", top: 6, right: 6, "& .MuiIconButton-root": { color: brand.codeText } }}>
         <CopyButton value={code} />
       </Box>
     </Box>

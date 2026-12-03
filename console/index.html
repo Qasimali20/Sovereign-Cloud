@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#002C27" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Page background before the app loads, so dark mode never flashes white. -->
+    <style>
+      html.dark { background: #0e1513; color-scheme: dark; }
+    </style>
+    <script src="/theme-init.js"></script>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

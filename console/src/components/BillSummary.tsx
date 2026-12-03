@@ -29,7 +29,7 @@ export function billTiers(usage: Usage): BillTier[] {
 export function ProportionBar({ tiers, height = 10 }: { tiers: BillTier[]; height?: number }) {
   const total = tiers.reduce((s, t) => s + t.amount, 0) || 1;
   return (
-    <Box sx={{ display: "flex", height, borderRadius: height, overflow: "hidden", bgcolor: "#EEF1F0" }}>
+    <Box sx={{ display: "flex", height, borderRadius: height, overflow: "hidden", bgcolor: brand.muted }}>
       {tiers.map((t) => (
         <Box
           key={t.id}
@@ -47,10 +47,10 @@ export function TierLegend({ tiers, inverse = false }: { tiers: BillTier[]; inve
       {tiers.map((t) => (
         <Stack key={t.id} direction="row" sx={{ alignItems: "center", gap: 1 }}>
           <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: t.color }} />
-          <Typography variant="body2" sx={{ color: inverse ? "#D7E5E0" : "text.secondary" }}>
+          <Typography variant="body2" sx={{ color: inverse ? brand.heroSubtle : "text.secondary" }}>
             {t.name}
             {t.live ? " · live" : ""}{" "}
-            <Box component="span" sx={{ fontWeight: 600, color: inverse ? "#fff" : brand.ink }}>
+            <Box component="span" sx={{ fontWeight: 600, color: inverse ? brand.heroText : brand.ink }}>
               {t.amount >= 1000 ? rupeesWhole(t.amount) : rupees(t.amount)}
             </Box>
           </Typography>
