@@ -6,6 +6,7 @@ change their structure) and applied with the official client. Status is read on 
 
 import base64
 import contextlib
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,14 @@ def _gib(quantity: str) -> float:
         if quantity.endswith(suffix):
             return float(quantity[: -len(suffix)]) * units[suffix] / 2**30
     return float(quantity) / 2**30
+
+
+def stable_mac(namespace: str, name: str) -> str:
+    """A fixed, locally administered MAC for a VM. Ubuntu's first boot binds its network configuration to
+    the MAC it sees, and KubeVirt otherwise picks a new random one on every start, which would leave a
+    restarted VM without a network."""
+    digest = hashlib.sha256(f"{namespace}/{name}".encode()).digest()
+    return ":".join(f"{b:02x}" for b in (0x02, *digest[:5]))
 
 
 def _cpu(quantity: str) -> float:
@@ -182,7 +191,7 @@ class KubernetesOrchestrator:
         image_namespace, _, image_name = spec.image_source.partition("/")
         vm = self._render("vm.yaml.j2", namespace=namespace, name=name, vcpu=spec.vcpu, memory_gb=spec.memory_gb,
                           disk_gb=spec.disk_gb, image_namespace=image_namespace, image_name=image_name,
-                          user_data=user_data)
+                          mac=stable_mac(namespace, name), user_data=user_data)
         service = self._render("vm-ssh-service.yaml.j2", namespace=namespace, name=name)
         self._create_custom(KUBEVIRT, namespace, vm, "Creating the virtual machine")
         self._create_core(self.core.create_namespaced_service, namespace, service, "Creating the SSH service")

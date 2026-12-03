@@ -41,6 +41,7 @@ spec:
           interfaces:
             - name: default
               masquerade: {}
+              macAddress: {{ mac | tojson }}
       networks:
         - name: default
           pod: {}

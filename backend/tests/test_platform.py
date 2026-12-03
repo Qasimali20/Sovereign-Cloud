@@ -257,3 +257,13 @@ def test_database_capacity_counts_every_instance(client, app, tmc):
     app.state.platform.settings.capacity_vcpu = 5  # a dev database needs 1 vCPU x 3 instances
     assert create(client, tmc, "databases", {"name": "one", "plan": "dev"}).status_code == 202
     assert create(client, tmc, "databases", {"name": "two", "plan": "dev"}).status_code == 409
+
+
+def test_vm_mac_is_stable_and_locally_administered():
+    from app.orchestrator.kubernetes import stable_mac
+
+    mac = stable_mac("tap-acme-prod-abc123", "web-1-9f2c1e")
+    assert mac == stable_mac("tap-acme-prod-abc123", "web-1-9f2c1e")  # same VM, same MAC on every start
+    assert mac != stable_mac("tap-acme-prod-abc123", "web-2-1d0e7a")
+    first = int(mac.split(":")[0], 16)
+    assert first & 0b10 and not first & 0b1  # locally administered, unicast
