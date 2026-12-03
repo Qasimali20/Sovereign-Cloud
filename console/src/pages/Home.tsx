@@ -14,18 +14,45 @@ import { useProject } from "../project";
 import { ALL_SERVICES, DB_SERVICE, LLM_SERVICE, PINNED, VM_SERVICE } from "../services";
 import { brand } from "../theme";
 
-function CountTile({ value, label, icon }: { value: ReactNode; label: string; icon: ReactNode }) {
+/** A count on Home. With `to`, the whole card opens that list (keyboard-accessible, real link). */
+function CountTile({ value, label, icon, to }: { value: ReactNode; label: string; icon: ReactNode; to?: string }) {
+  const content = (
+    <CardContent sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <Box>
+        <Typography
+          sx={{
+            // Long text values (the region name) get a smaller size so they stay on one line.
+            fontSize: typeof value === "string" && value.length > 4 ? 24 : 30,
+            fontWeight: 600,
+            color: "primary.dark",
+            lineHeight: 1.25,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {value}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {label}
+        </Typography>
+      </Box>
+      <IconTile>{icon}</IconTile>
+    </CardContent>
+  );
   return (
-    <Card sx={{ height: "100%" }}>
-      <CardContent sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <Box>
-          <Typography sx={{ fontSize: 30, fontWeight: 600, color: "primary.dark", lineHeight: 1.2 }}>{value}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {label}
-          </Typography>
-        </Box>
-        <IconTile>{icon}</IconTile>
-      </CardContent>
+    <Card
+      sx={{
+        height: "100%",
+        transition: "border-color 120ms, box-shadow 120ms",
+        ...(to && { "&:hover": { borderColor: "primary.main", boxShadow: "0 2px 8px rgba(0,44,39,0.08)" } }),
+      }}
+    >
+      {to ? (
+        <CardActionArea component={RouterLink} to={to} aria-label={`Open ${label.toLowerCase()}`} sx={{ height: "100%" }}>
+          {content}
+        </CardActionArea>
+      ) : (
+        content
+      )}
     </Card>
   );
 }
@@ -63,13 +90,13 @@ export function Home() {
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
         <Grid size={{ xs: 6, md: 3 }}>
-          <CountTile value={vms?.length ?? "–"} label="Virtual machines" icon={<VM_SERVICE.icon />} />
+          <CountTile value={vms?.length ?? "–"} label="Virtual machines" icon={<VM_SERVICE.icon />} to="/vms" />
         </Grid>
         <Grid size={{ xs: 6, md: 3 }}>
-          <CountTile value={dbs?.length ?? "–"} label="Managed databases" icon={<DB_SERVICE.icon />} />
+          <CountTile value={dbs?.length ?? "–"} label="Managed databases" icon={<DB_SERVICE.icon />} to="/databases" />
         </Grid>
         <Grid size={{ xs: 6, md: 3 }}>
-          <CountTile value={llms?.length ?? "–"} label="Model endpoints" icon={<LLM_SERVICE.icon />} />
+          <CountTile value={llms?.length ?? "–"} label="Model endpoints" icon={<LLM_SERVICE.icon />} to="/llm" />
         </Grid>
         <Grid size={{ xs: 6, md: 3 }}>
           <CountTile value={catalog?.region.id ?? "–"} label="Region" icon={<Public />} />
