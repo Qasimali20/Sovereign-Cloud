@@ -1,0 +1,85 @@
+# Example TAP catalogue. Copy it per platform (real ones stay out of git), point the upstreams at your model
+# servers, and select it with TAP_CATALOG_PATH.
+# Each platform gets its own file with its own models and upstreams; select one with
+# TAP_CATALOG_PATH. Prices are Pakistani rupees. A month is 730 hours.
+
+region: {id: sovereign-1, name: "sovereign-1 (on-premise)", zone: sovereign-1-a}
+
+flavours:
+  - {id: small,  name: small,  vcpu: 1, memory_gb: 2}
+  - {id: medium, name: medium, vcpu: 2, memory_gb: 4}
+  - {id: large,  name: large,  vcpu: 4, memory_gb: 8}
+
+database_plans:   # every plan runs three instances (one primary, two replicas)
+  - {id: dev,      name: dev,      vcpu: 1, memory_gb: 2, storage_gb: 10, instances: 3}
+  - {id: standard, name: standard, vcpu: 2, memory_gb: 4, storage_gb: 20, instances: 3}
+
+# Unit prices for metered compute. Rated per resource type, so a database vCPU can cost more than a VM's.
+price_book:
+  vm:       {vcpu_hour: 5.60, memory_gb_hour: 1.40, storage_gb_hour: 0}
+  database: {vcpu_hour: 8.40, memory_gb_hour: 1.68, storage_gb_hour: 0.056}
+
+# Fixed monthly platform charges, shown on the bill above the metered workloads.
+platform_charges:
+  - tier: network_security
+    name: Network & security
+    lines:
+      - {name: Dedicated public IPv4, detail: 2 addresses, monthly: 2044}
+      - {name: Managed TLS certificates, detail: 5 certificates, auto-renewed, monthly: 3500}
+      - {name: Global load balancer, detail: 1 forwarding rule, monthly: 5152}
+      - {name: Egress bandwidth, detail: 160 GB, monthly: 5376}
+      - {name: WAF & DDoS protection, detail: always on, monthly: 13720}
+  - tier: core_compute
+    name: Core compute
+    lines:
+      - {name: Kubernetes control plane, detail: managed, highly available, monthly: 20160}
+      - {name: Worker node, detail: 8 vCPU / 32 GB, monthly: 59920}
+      - {name: Autoscaling headroom, detail: reserved capacity for expansion, monthly: 14980}
+      - {name: Block storage, detail: SSD, 300 GB, monthly: 14280}
+
+# Private LLM endpoints. `upstream` is where the model is served; several replicas fail over in order.
+models:
+  - id: qwen3.6-35b
+    name: Qwen3.6 35B
+    description: Flagship reasoning model with tool use and a 200K context
+    params: 35B MoE
+    context: 200000
+    price_per_million: {input: 55, output: 170}
+    upstream:
+      model: qwen3.6-35b-a3b-fp8
+      replicas: [http://model-host-a:8001/v1, http://model-host-b:8002/v1]
+      max_tokens: 8192
+      extra: {chat_template_kwargs: {enable_thinking: false}, top_k: 20, presence_penalty: 1.5}
+
+  - id: qwen3-30b-instruct
+    name: Qwen3 30B Instruct
+    description: Fast general-purpose assistant for chat and extraction
+    params: 30B MoE
+    context: 16384
+    price_per_million: {input: 42, output: 85}
+    upstream:
+      model: qwen-chat
+      replicas: [http://model-host-d:8103/v1]
+      max_tokens: 4096
+
+  - id: qwen3-coder-30b
+    name: Qwen3 Coder 30B
+    description: Code generation and agentic coding, 64K context
+    params: 30B MoE
+    context: 65536
+    price_per_million: {input: 55, output: 110}
+    upstream:
+      model: qwen3-coder-30b-a3b
+      replicas: [http://model-host-b:8003/v1]
+      max_tokens: 8192
+
+  - id: qwen3-vl-30b
+    name: Qwen3-VL 30B
+    description: Vision-language model for images, documents and screenshots
+    params: 30B MoE
+    context: 16384
+    price_per_million: {input: 56, output: 170}
+    upstream:
+      model: qwen3-vl-30b-a3b-fp8
+      replicas: [http://model-host-c:8011/v1]
+      max_tokens: 4096
