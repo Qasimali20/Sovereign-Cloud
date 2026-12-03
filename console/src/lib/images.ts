@@ -17,6 +17,10 @@ export interface Attachment {
 
 type Part = { type: string };
 
+// Unique within the page. Not crypto.randomUUID(): browsers only provide it on HTTPS pages.
+let nextId = 0;
+const newId = () => `image-${Date.now().toString(36)}-${(nextId += 1)}`;
+
 function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -30,7 +34,7 @@ function readAsDataUrl(blob: Blob): Promise<string> {
 export async function prepareImage(file: File): Promise<Attachment> {
   const name = file.name || "pasted image";
   if (!ACCEPTED.has(file.type)) throw new Error(`${name} is not a PNG, JPEG, WebP or GIF image.`);
-  const id = crypto.randomUUID();
+  const id = newId();
   // GIFs may be animated; send them as they are rather than flattening to the first frame.
   if (file.type === "image/gif") {
     if (file.size > MAX_BYTES) throw new Error(`${name} is larger than 8 MB.`);
