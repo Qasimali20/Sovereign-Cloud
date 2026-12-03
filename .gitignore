@@ -8,3 +8,9 @@ node_modules/
 dist/
 *.mp4
 .seed-credentials
+
+# Private material stays on the host: internal documents, demo recordings, and real catalogues
+# (they hold model-server addresses). Only the example catalogue is published.
+docs/
+backend/catalog/*.yaml
+!backend/catalog/example.yaml
