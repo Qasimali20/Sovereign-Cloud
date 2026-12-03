@@ -3,7 +3,8 @@
 TAP is a multi-tenant sovereign cloud. Customers self-provision virtual machines, managed PostgreSQL and
 private LLM endpoints from a console and an API, on Kubernetes infrastructure operated by TMC.
 
-The design follows the TMC Sovereign Cloud platform architecture.
+The design follows the TMC Sovereign Cloud platform architecture. **Continuing on a new host? Start with
+[`HANDOVER.md`](HANDOVER.md)**: background, current state, setup on a fresh server and open items.
 
 ```
 Console (React)  ·  API clients  ·  OpenAI SDKs
