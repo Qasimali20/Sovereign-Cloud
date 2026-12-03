@@ -1,3 +1,4 @@
+import AccountBalanceWalletOutlined from "@mui/icons-material/AccountBalanceWalletOutlined";
 import AppsOutlined from "@mui/icons-material/AppsOutlined";
 import ApartmentOutlined from "@mui/icons-material/ApartmentOutlined";
 import ArrowDropDown from "@mui/icons-material/ArrowDropDown";
@@ -5,7 +6,9 @@ import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import HelpOutlineOutlined from "@mui/icons-material/HelpOutlineOutlined";
 import HomeOutlined from "@mui/icons-material/HomeOutlined";
+import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined";
 import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
+import TuneOutlined from "@mui/icons-material/TuneOutlined";
 import Search from "@mui/icons-material/Search";
 import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
 import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
@@ -40,6 +43,7 @@ import { useColorScheme } from "@mui/material/styles";
 import { useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
+import { usePaymentsQueue } from "../api/adminBilling";
 import { signOut } from "../api/client";
 import { useMe, useResources } from "../api/hooks";
 import { useAccessRequestQueue } from "../api/security";
@@ -90,6 +94,12 @@ function CustomersNavItem() {
   return <NavItem label="Customers" icon={ApartmentOutlined} to="/customers" count={open} />;
 }
 
+/** Payment-verification queue for TMC staff, badged with how many orders are waiting. */
+function PaymentsNavItem() {
+  const { data } = usePaymentsQueue();
+  return <NavItem label="Payments" icon={PaymentsOutlined} to="/payments" count={data?.length ?? 0} />;
+}
+
 function Section({ title }: { title: string }) {
   return (
     <ListSubheader
@@ -108,8 +118,11 @@ function Navigation() {
       <List dense disablePadding sx={{ pt: 1 }}>
         <NavItem label="Home" icon={HomeOutlined} to="/" />
         <NavItem label="All products" icon={AppsOutlined} to="/products" />
+        <NavItem label="Account & credit" icon={AccountBalanceWalletOutlined} to="/account" />
         <NavItem label="Billing" icon={ReceiptLongOutlined} to="/billing" />
         {me?.role === "admin" && <NavItem label="Organisation" icon={GroupsOutlined} to="/organisation" />}
+        {(me?.is_platform_admin || me?.is_payment_reviewer) && <PaymentsNavItem />}
+        {me?.is_platform_admin && <NavItem label="Billing settings" icon={TuneOutlined} to="/billing-settings" />}
         {me?.is_platform_admin && <CustomersNavItem />}
       </List>
       <Divider sx={{ mt: 1 }} />

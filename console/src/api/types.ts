@@ -10,6 +10,8 @@ export interface User {
   name: string;
   role: string;
   is_platform_admin: boolean;
+  /** TMC staff who may work the payment-verification queue (may be set without full platform admin). */
+  is_payment_reviewer?: boolean;
   must_change_password: boolean;
   organization: { id: string; name: string; slug: string };
 }

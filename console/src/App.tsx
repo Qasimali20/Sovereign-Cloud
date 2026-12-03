@@ -5,7 +5,9 @@ import { useMe } from "./api/hooks";
 import { ConsoleLayout } from "./components/ConsoleLayout";
 import { ForcedPasswordChange } from "./components/Password";
 import { Loading, PageHeader } from "./components/ui";
+import { Account } from "./pages/Account";
 import { Billing } from "./pages/Billing";
+import { BillingSettings } from "./pages/BillingSettings";
 import { Customers } from "./pages/Customers";
 import {
   DatabaseCreate,
@@ -19,6 +21,7 @@ import { Home } from "./pages/Home";
 import { LlmCreate, LlmDetail, LlmList } from "./pages/Llm";
 import { Login } from "./pages/Login";
 import { Organisation } from "./pages/Organisation";
+import { Payments } from "./pages/Payments";
 import { AllProducts, ProductPage } from "./pages/Products";
 import { VmCreate, VmDetail, VmList } from "./pages/Vms";
 import { ProjectProvider } from "./project";
@@ -48,8 +51,11 @@ export function App() {
         <Route index element={<Home />} />
         <Route path="products" element={<AllProducts />} />
         <Route path="products/:slug" element={<ProductPage />} />
+        <Route path="account" element={<Account />} />
         <Route path="billing" element={<Billing />} />
         <Route path="organisation" element={<Organisation />} />
+        <Route path="payments" element={<Payments />} />
+        <Route path="billing-settings" element={<BillingSettings />} />
         <Route path="customers" element={<Customers />} />
         <Route path="vms" element={<VmList />} />
         <Route path="vms/new" element={<VmCreate />} />

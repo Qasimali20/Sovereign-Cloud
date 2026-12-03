@@ -1,0 +1,568 @@
+import AccountBalanceWalletOutlined from "@mui/icons-material/AccountBalanceWalletOutlined";
+import CheckCircleOutlined from "@mui/icons-material/CheckCircleOutlined";
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Divider,
+  Grid,
+  IconButton,
+  MenuItem,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material";
+import { useEffect, useMemo, useState } from "react";
+
+import { ApiError } from "../api/client";
+import {
+  type CustomLineInput,
+  type CustomQuote,
+  ORDER_STATUS_LABEL,
+  type Order,
+  type OrderStatus,
+  type Package,
+  type PayInstructions,
+  useActivate,
+  useBillingSummary,
+  useCancelOrder,
+  useCustomQuote,
+  useOrders,
+  usePackages,
+  usePlaceOrder,
+  useUploadProof,
+} from "../api/billing";
+import { useCatalog } from "../api/hooks";
+import { KeyValues, Loading, PageHeader, Panel } from "../components/ui";
+import { dateTime, relativeTime, rupees } from "../format";
+import { brand } from "../theme";
+
+type PaymentMethod = "bank_transfer" | "pay_order";
+
+const STATUS_STYLE: Record<OrderStatus, { color: string; bg: string }> = {
+  awaiting_payment: { color: brand.warnText, bg: brand.warnBg },
+  under_review: { color: brand.warnText, bg: brand.warnBg },
+  approved: { color: brand.okText, bg: brand.greenSoft },
+  balance_credited: { color: brand.okText, bg: brand.greenSoft },
+  rejected: { color: brand.errText, bg: brand.errBg },
+  cancelled: { color: brand.inkSoft, bg: brand.muted },
+};
+
+function OrderStatusChip({ status }: { status: OrderStatus }) {
+  const s = STATUS_STYLE[status];
+  return (
+    <Chip
+      size="small"
+      label={ORDER_STATUS_LABEL[status]}
+      sx={{ bgcolor: s.bg, color: s.color, border: `1px solid ${s.color}33`, fontWeight: 600 }}
+    />
+  );
+}
+
+function errorText(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Something went wrong. Try again.";
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Activation
+// ------------------------------------------------------------------------------------------------------------
+
+function Activation() {
+  const activate = useActivate();
+  const [form, setForm] = useState({ legal_name: "", billing_address: "", city: "", ntn: "", strn: "" });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+  const ready = form.legal_name.trim() && form.billing_address.trim() && form.city.trim();
+
+  return (
+    <Panel
+      title="Activate your account"
+      subtitle="Confirm your billing details to activate. You will receive a free trial credit to start."
+    >
+      {activate.isError && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {errorText(activate.error)}
+        </Alert>
+      )}
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <TextField fullWidth label="Legal / registered name" value={form.legal_name} onChange={set("legal_name")} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 3 }}>
+          <TextField fullWidth label="NTN (optional)" value={form.ntn} onChange={set("ntn")} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 3 }}>
+          <TextField fullWidth label="STRN (optional)" value={form.strn} onChange={set("strn")} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 8 }}>
+          <TextField fullWidth label="Billing address" value={form.billing_address} onChange={set("billing_address")} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 4 }}>
+          <TextField fullWidth label="City" value={form.city} onChange={set("city")} />
+        </Grid>
+      </Grid>
+      <Button
+        variant="contained"
+        sx={{ mt: 2.5 }}
+        disabled={!ready || activate.isPending}
+        onClick={() => activate.mutate(form)}
+      >
+        {activate.isPending ? "Activating…" : "Activate account"}
+      </Button>
+    </Panel>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Balance + pending payment
+// ------------------------------------------------------------------------------------------------------------
+
+function BalanceCard({ balance, customerId }: { balance: string; customerId: string | null }) {
+  return (
+    <Card sx={{ bgcolor: brand.hero, color: brand.heroText, border: "none", mb: 2 }}>
+      <CardContent sx={{ p: 3 }}>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1, color: brand.heroMuted }}>
+          <AccountBalanceWalletOutlined fontSize="small" />
+          <Typography variant="body2">Prepaid balance</Typography>
+        </Stack>
+        <Typography sx={{ fontSize: 40, fontWeight: 700, color: brand.green }}>{balance}</Typography>
+        <Typography variant="body2" sx={{ color: brand.heroSubtle }}>
+          Customer ID {customerId ?? "—"} · usage is drawn from this balance as you go.
+        </Typography>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PayDetail({ label, value }: { label: string; value: string }) {
+  if (!value) return null;
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary">
+        {label}
+      </Typography>
+      <Typography sx={{ fontWeight: 500 }}>{value}</Typography>
+    </Box>
+  );
+}
+
+function ProofForm({ order }: { order: Order }) {
+  const upload = useUploadProof(order.id);
+  const [form, setForm] = useState({ reference: "", bank: "", amount: String(order.total_paisa / 100), note: "" });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+  const amountPaisa = Math.round(Number(form.amount) * 100);
+  const ready = form.reference.trim() && amountPaisa > 0;
+
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography sx={{ fontWeight: 600, mb: 1 }}>Confirm your payment</Typography>
+      {upload.isError && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {errorText(upload.error)}
+        </Alert>
+      )}
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <TextField fullWidth label="Transaction reference" value={form.reference} onChange={set("reference")} />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <TextField fullWidth label="Amount paid (Rs)" type="number" value={form.amount} onChange={set("amount")} />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <TextField fullWidth label="Your bank (optional)" value={form.bank} onChange={set("bank")} />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <TextField fullWidth label="Note (optional)" value={form.note} onChange={set("note")} />
+        </Grid>
+      </Grid>
+      <Button
+        variant="contained"
+        sx={{ mt: 2 }}
+        disabled={!ready || upload.isPending}
+        onClick={() =>
+          upload.mutate({
+            method: order.payment_method,
+            amount_paisa: amountPaisa,
+            reference: form.reference.trim(),
+            bank: form.bank.trim(),
+            note: form.note.trim(),
+          })
+        }
+      >
+        {upload.isPending ? "Submitting…" : "I have paid — submit for review"}
+      </Button>
+    </Box>
+  );
+}
+
+function PendingPayment({ order, pay }: { order: Order; pay: PayInstructions }) {
+  const cancel = useCancelOrder(order.id);
+  const bank = order.payment_method === "bank_transfer";
+  return (
+    <Panel
+      title={`Payment due — ${order.order_number}`}
+      subtitle={`${order.total} payable by ${bank ? "bank transfer" : "pay order"}`}
+      action={
+        <Button color="inherit" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+          Cancel order
+        </Button>
+      }
+      sx={{ borderLeft: `3px solid ${brand.warnText}` }}
+    >
+      {order.status === "rejected" && order.proof?.reason && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Your last proof was returned: {order.proof.reason}. Check the details and submit again.
+        </Alert>
+      )}
+      {pay.unconfigured.length > 0 ? (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Payment details are being finalised. Please contact us to complete this payment.
+        </Alert>
+      ) : (
+        <Box sx={{ p: 2, borderRadius: 1.5, bgcolor: brand.muted }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>
+            {bank ? "Transfer to" : "Make the pay order payable to"}
+          </Typography>
+          <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 5, rowGap: 1.5 }}>
+            {bank ? (
+              <>
+                <PayDetail label="Account title" value={pay.bank_account_title} />
+                <PayDetail label="Bank" value={pay.bank_name} />
+                <PayDetail label="Branch" value={pay.bank_branch} />
+                <PayDetail label="Account number" value={pay.bank_account_number} />
+                <PayDetail label="IBAN" value={pay.bank_iban} />
+              </>
+            ) : (
+              <>
+                <PayDetail label="Payee" value={pay.pay_order_payee} />
+                <PayDetail label="Deliver to" value={pay.office_address} />
+              </>
+            )}
+          </Stack>
+        </Box>
+      )}
+      <ProofForm order={order} />
+    </Panel>
+  );
+}
+
+function UnderReviewNotice({ order }: { order: Order }) {
+  return (
+    <Panel sx={{ borderLeft: `3px solid ${brand.okText}` }}>
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: "center" }}>
+        <CheckCircleOutlined sx={{ color: brand.okText }} />
+        <Box>
+          <Typography sx={{ fontWeight: 600 }}>Payment received for {order.order_number}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            We are reviewing it, usually within 24 hours. Your balance updates once it is approved.
+          </Typography>
+        </Box>
+      </Stack>
+    </Panel>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Add credit: standard packages and the custom calculator
+// ------------------------------------------------------------------------------------------------------------
+
+function PackageCard({
+  pkg,
+  method,
+  onBuy,
+  busy,
+}: {
+  pkg: Package;
+  method: PaymentMethod;
+  onBuy: () => void;
+  busy: boolean;
+}) {
+  const bonus = pkg.bonus_credit_paisa > 0;
+  return (
+    <Card sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+      <CardContent sx={{ p: 2.5, flex: 1 }}>
+        <Typography variant="h6">{pkg.name}</Typography>
+        <Typography sx={{ fontSize: 28, fontWeight: 700, mt: 1 }}>{pkg.price}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {pkg.credit} credit{bonus ? " (bonus included)" : ""}
+          {pkg.validity_days ? ` · valid ${pkg.validity_days} days` : ""}
+        </Typography>
+      </CardContent>
+      <Box sx={{ p: 2.5, pt: 0 }}>
+        <Button fullWidth variant="contained" disabled={busy} onClick={onBuy}>
+          Buy with {method === "bank_transfer" ? "bank transfer" : "pay order"}
+        </Button>
+      </Box>
+    </Card>
+  );
+}
+
+const EMPTY_LINE: CustomLineInput = { model_id: "", input_tokens: 0, output_tokens: 0 };
+
+function CustomCalculator({ method, onBuy, busy }: { method: PaymentMethod; onBuy: (lines: CustomLineInput[]) => void; busy: boolean }) {
+  const { data: catalog } = useCatalog();
+  const quote = useCustomQuote();
+  const [lines, setLines] = useState<CustomLineInput[]>([{ ...EMPTY_LINE }]);
+  const chatModels = useMemo(() => (catalog?.models ?? []).filter((m) => (m.kind ?? "chat") === "chat"), [catalog]);
+
+  const complete = lines.filter((l) => l.model_id && (l.input_tokens > 0 || l.output_tokens > 0));
+  const quoteMutate = quote.mutate;
+  useEffect(() => {
+    if (complete.length === 0) return;
+    const id = window.setTimeout(() => quoteMutate(complete), 350);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(complete), quoteMutate]);
+
+  const result: CustomQuote | undefined = complete.length ? quote.data : undefined;
+  const setLine = (i: number, patch: Partial<CustomLineInput>) =>
+    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+
+  return (
+    <Panel
+      title="Build a custom top-up"
+      subtitle="Estimate the tokens you need per model; the price is calculated live from the catalogue."
+    >
+      <Stack sx={{ gap: 1.5 }}>
+        {lines.map((line, i) => (
+          <Grid container spacing={1.5} key={i} sx={{ alignItems: "center" }}>
+            <Grid size={{ xs: 12, sm: 5 }}>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label="Model"
+                value={line.model_id}
+                onChange={(e) => setLine(i, { model_id: e.target.value })}
+              >
+                {chatModels.map((m) => (
+                  <MenuItem key={m.id} value={m.id}>
+                    {m.name}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 6, sm: 3 }}>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label="Input tokens"
+                value={line.input_tokens || ""}
+                onChange={(e) => setLine(i, { input_tokens: Math.max(0, Number(e.target.value)) })}
+              />
+            </Grid>
+            <Grid size={{ xs: 6, sm: 3 }}>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label="Output tokens"
+                value={line.output_tokens || ""}
+                onChange={(e) => setLine(i, { output_tokens: Math.max(0, Number(e.target.value)) })}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 1 }}>
+              <IconButton
+                size="small"
+                disabled={lines.length === 1}
+                onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
+                aria-label="Remove line"
+              >
+                ×
+              </IconButton>
+            </Grid>
+          </Grid>
+        ))}
+      </Stack>
+      <Button size="small" sx={{ mt: 1 }} onClick={() => setLines((ls) => [...ls, { ...EMPTY_LINE }])}>
+        + Add another model
+      </Button>
+
+      <Divider sx={{ my: 2 }} />
+      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
+        <Box>
+          <Typography variant="caption" color="text.secondary">
+            Total (tax included)
+          </Typography>
+          <Typography sx={{ fontSize: 24, fontWeight: 700 }}>{result ? result.total : "—"}</Typography>
+          {result?.below_minimum && (
+            <Typography variant="caption" color="error">
+              Below the minimum custom order of {rupees(result.min_custom_order_paisa / 100)}.
+            </Typography>
+          )}
+        </Box>
+        <Button
+          variant="contained"
+          disabled={busy || !result || result.below_minimum}
+          onClick={() => onBuy(complete)}
+        >
+          Buy with {method === "bank_transfer" ? "bank transfer" : "pay order"}
+        </Button>
+      </Stack>
+    </Panel>
+  );
+}
+
+function AddCredit({ packages }: { packages: Package[] }) {
+  const place = usePlaceOrder();
+  const [method, setMethod] = useState<PaymentMethod>("bank_transfer");
+
+  return (
+    <>
+      <Panel title="Add credit" subtitle="Top-ups are prepaid: pay, we verify, and your balance is credited.">
+        {place.isError && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {errorText(place.error)}
+          </Alert>
+        )}
+        <Typography variant="caption" color="text.secondary">
+          Payment method
+        </Typography>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={method}
+          onChange={(_, v: PaymentMethod | null) => v && setMethod(v)}
+          sx={{ display: "block", mt: 0.5, mb: 2 }}
+        >
+          <ToggleButton value="bank_transfer">Bank transfer</ToggleButton>
+          <ToggleButton value="pay_order">Pay order</ToggleButton>
+        </ToggleButtonGroup>
+        {packages.length === 0 ? (
+          <Typography variant="body2" color="text.secondary">
+            No standard packages are available yet — build a custom top-up below.
+          </Typography>
+        ) : (
+          <Grid container spacing={2}>
+            {packages.map((pkg) => (
+              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={pkg.id}>
+                <PackageCard
+                  pkg={pkg}
+                  method={method}
+                  busy={place.isPending}
+                  onBuy={() => place.mutate({ type: "standard", payment_method: method, package_id: pkg.id })}
+                />
+              </Grid>
+            ))}
+          </Grid>
+        )}
+      </Panel>
+      <CustomCalculator
+        method={method}
+        busy={place.isPending}
+        onBuy={(lines) => place.mutate({ type: "custom", payment_method: method, lines })}
+      />
+    </>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Orders history
+// ------------------------------------------------------------------------------------------------------------
+
+function OrdersTable({ orders }: { orders: Order[] }) {
+  if (orders.length === 0) return null;
+  return (
+    <Panel title="Orders">
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>Order</TableCell>
+            <TableCell>Placed</TableCell>
+            <TableCell align="right">Amount</TableCell>
+            <TableCell>Status</TableCell>
+            <TableCell align="right">Documents</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {orders.map((o) => (
+            <TableRow key={o.id}>
+              <TableCell>{o.order_number}</TableCell>
+              <TableCell>
+                <Typography variant="body2" title={dateTime(o.created_at)}>
+                  {relativeTime(o.created_at)}
+                </Typography>
+              </TableCell>
+              <TableCell align="right">{o.total}</TableCell>
+              <TableCell>
+                <OrderStatusChip status={o.status} />
+              </TableCell>
+              <TableCell align="right">
+                {o.receipt_url ? (
+                  <Button size="small" href={`/v1${o.receipt_url}`} target="_blank" rel="noreferrer">
+                    Receipt
+                  </Button>
+                ) : (
+                  <Typography variant="caption" color="text.secondary">
+                    —
+                  </Typography>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Panel>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Page
+// ------------------------------------------------------------------------------------------------------------
+
+export function Account() {
+  const { data: summary } = useBillingSummary();
+  const { data: packages } = usePackages();
+  const { data: orders } = useOrders();
+
+  if (!summary) return <Loading />;
+
+  const activated = summary.activation_status === "activated";
+  // The single order that needs the customer's attention: awaiting payment (new) or returned (rejected).
+  const pending = (orders ?? []).find((o) => o.status === "awaiting_payment" || o.status === "rejected");
+  const underReview = (orders ?? []).find((o) => o.status === "under_review");
+
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: "Home", to: "/" }, { label: "Account & credit" }]}
+        title="Account & credit"
+        subtitle="Your prepaid balance, top-ups and payment history."
+      />
+
+      {!activated ? (
+        <>
+          <Panel>
+            <KeyValues
+              items={[
+                ["Status", <Chip key="s" size="small" label="Not activated" sx={{ bgcolor: brand.warnBg, color: brand.warnText }} />],
+                ["Balance", summary.balance],
+              ]}
+            />
+          </Panel>
+          <Activation />
+        </>
+      ) : (
+        <>
+          <BalanceCard balance={summary.balance} customerId={summary.customer_id} />
+          {pending && <PendingPayment order={pending} pay={summary.pay_instructions} />}
+          {underReview && !pending && <UnderReviewNotice order={underReview} />}
+          <AddCredit packages={packages ?? []} />
+          <OrdersTable orders={orders ?? []} />
+        </>
+      )}
+    </>
+  );
+}
