@@ -267,3 +267,55 @@ def test_vm_mac_is_stable_and_locally_administered():
     assert mac != stable_mac("tap-acme-prod-abc123", "web-2-1d0e7a")
     first = int(mac.split(":")[0], 16)
     assert first & 0b10 and not first & 0b1  # locally administered, unicast
+
+
+# Images in chat
+
+PIXEL = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhK"
+         "mMIQAAAABJRU5ErkJggg==")
+
+
+def image_message(url=PIXEL, text="What is in this image?"):
+    return [{"role": "user", "content": [{"type": "text", "text": text},
+                                         {"type": "image_url", "image_url": {"url": url}}]}]
+
+
+def endpoint_on(client, auth, model, name):
+    headers, project = auth
+    r = client.post(f"/v1/projects/{project}/llm", headers=headers, json={"name": name, "model": model}).json()
+    client.get(f"/v1/operations/{r['operation']['id']}", headers=headers)
+    return client.get(f"/v1/projects/{project}/llm/{r['resource']['id']}", headers=headers).json()
+
+
+def test_vision_models_take_images_in_both_surfaces(client, tmc):
+    headers, project = tmc
+    vl = endpoint_on(client, tmc, "qwen3-vl-30b", "vision")
+    r = client.post(f"/v1/projects/{project}/llm/{vl['id']}/chat", headers=headers, json={"messages": image_message()})
+    assert r.status_code == 200 and '"type": "done"' in r.text
+    key = {"Authorization": f"Bearer {vl['api_key']}"}
+    assert client.post("/v1/chat/completions", headers=key, json={"messages": image_message()}).status_code == 200
+    models = client.get("/v1/catalog", headers=headers).json()["models"]
+    assert any(m["id"] == "qwen3-vl-30b" and m["vision"] for m in models)
+
+
+def test_text_models_refuse_images(client, tmc):
+    headers, project = tmc
+    text_only = endpoint_on(client, tmc, "qwen3.6-35b", "text")
+    r = client.post(f"/v1/projects/{project}/llm/{text_only['id']}/chat", headers=headers,
+                    json={"messages": image_message()})
+    assert r.status_code == 400 and "does not accept images" in r.json()["detail"]
+    key = {"Authorization": f"Bearer {text_only['api_key']}"}
+    r = client.post("/v1/chat/completions", headers=key, json={"messages": image_message()})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "images_not_supported"
+
+
+def test_image_links_and_oversized_or_too_many_images_are_refused(client, tmc):
+    vl = endpoint_on(client, tmc, "qwen3-vl-30b", "vision")
+    key = {"Authorization": f"Bearer {vl['api_key']}"}
+    ssrf = client.post("/v1/chat/completions", headers=key,
+                       json={"messages": image_message("http://169.254.169.254/latest/meta-data/")})
+    assert ssrf.status_code == 400 and "not fetched" in ssrf.json()["error"]["message"]
+    many = [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": PIXEL}}] * 5}]
+    assert client.post("/v1/chat/completions", headers=key, json={"messages": many}).status_code == 400
+    huge = "data:image/png;base64," + "A" * (12 * 1024 * 1024)
+    assert client.post("/v1/chat/completions", headers=key, json={"messages": image_message(huge)}).status_code == 400
