@@ -28,6 +28,13 @@ class ModelBackend(Protocol):
     async def aclose(self) -> None: ...
 
 
+def auth_headers(model: Model) -> dict[str, str]:
+    """Bearer auth for the serving runtime. Each model carries its own key, so the header is built per
+    request (one HTTP client serves every model, and different model servers use different keys)."""
+    key = model.upstream.api_key
+    return {"Authorization": f"Bearer {key}"} if key else {}
+
+
 def upstream_body(model: Model, body: dict[str, Any], stream: bool) -> dict[str, Any]:
     """The tenant's request, addressed to the upstream model. Catalogue defaults fill gaps but never override
     what the tenant asked for, and output is capped at the catalogue's limit."""
@@ -55,7 +62,7 @@ class OpenAICompatBackend:
     async def health(self, model: Model) -> bool:
         for base in model.upstream.replicas:
             try:
-                r = await self._http.get(f"{base}/models", timeout=5)
+                r = await self._http.get(f"{base}/models", headers=auth_headers(model), timeout=5)
                 if r.status_code == 200 and any(m.get("id") == model.upstream.model for m in r.json().get("data", [])):
                     return True
             except (httpx.HTTPError, ValueError):
@@ -73,7 +80,7 @@ class OpenAICompatBackend:
         last = "no replica configured"
         for base in model.upstream.replicas:
             try:
-                r = await self._http.post(f"{base}{path}", json=payload)
+                r = await self._http.post(f"{base}{path}", json=payload, headers=auth_headers(model))
             except httpx.HTTPError as exc:
                 last = f"{type(exc).__name__}"
                 continue
@@ -91,7 +98,8 @@ class OpenAICompatBackend:
         for base in model.upstream.replicas:
             started = False
             try:
-                async with self._http.stream("POST", f"{base}/chat/completions", json=payload) as r:
+                async with self._http.stream("POST", f"{base}/chat/completions", json=payload,
+                                             headers=auth_headers(model)) as r:
                     if r.status_code >= 500:
                         last = f"HTTP {r.status_code}"
                         continue

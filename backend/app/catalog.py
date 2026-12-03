@@ -65,6 +65,7 @@ class Upstream(BaseModel):
     replicas: list[str] = Field(min_length=1)
     max_tokens: int = 4096
     extra: dict = {}
+    api_key: str | None = None  # Bearer token for the serving runtime; None means send no auth header
 
 
 class Model(BaseModel):
