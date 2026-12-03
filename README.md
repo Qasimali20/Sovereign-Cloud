@@ -95,6 +95,16 @@ OpenAI-compatible routes, which take an endpoint's `sk-tmc-…` key. OpenAPI is 
 - **Usage:** `GET /v1/projects/{p}/usage` integrates the meter readings into vCPU-hours, GB-hours and
   tokens, and prices them with the rates frozen in each resource when it was created.
 
+## Operations
+
+| What | How |
+|---|---|
+| Backups | `tap-backup.timer` runs `deploy/ops/backup-db.sh` nightly at 02:30. It writes a `pg_dump` to `~/tap-backups` (the newest 14 are kept), proves the dump by restoring it into a scratch database and comparing row counts, then copies it off the host (`TAP_BACKUP_REMOTE`, set in `~/.config/tap/backup.env`). |
+| Restore | `docker exec -i tap-postgres pg_restore -U tap -d tap --clean --if-exists < ~/tap-backups/<file>.dump` |
+| Health | `tap-health.timer` runs `deploy/ops/healthcheck.sh` every minute. It checks the API, console, database, Kubernetes node, KubeVirt, CloudNativePG, disk, backup freshness and every model server in the catalogue, writes `~/.local/state/tap/health.json`, and alerts when a check fails or recovers. |
+| Alerts | Put `TAP_ALERT_WEBHOOK=<incoming webhook URL>` (Slack, Teams or Google Chat) in `~/.config/tap/alerts.env`. Without it, alerts go to the journal: `journalctl --user -u tap-health`. |
+| Rate limits | Each model API key may make `TAP_API_KEY_REQUESTS_PER_MINUTE` requests a minute (default 60). Beyond that it gets an OpenAI-style `429` with `Retry-After`. |
+
 ## Moving to another platform
 
 1. Write `backend/catalog/<platform>.yaml` with the models served there and their upstream URLs.

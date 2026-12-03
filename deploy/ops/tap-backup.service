@@ -1,0 +1,9 @@
+[Unit]
+Description=TAP platform database backup (verified, copied off-host)
+After=docker.service
+
+[Service]
+Type=oneshot
+# TAP_BACKUP_REMOTE (an off-host scp target) and other settings, kept out of the repository.
+EnvironmentFile=-%h/.config/tap/backup.env
+ExecStart=%h/tap/deploy/ops/backup-db.sh

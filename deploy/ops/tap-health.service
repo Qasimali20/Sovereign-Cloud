@@ -1,0 +1,7 @@
+[Unit]
+Description=TAP health check (alerts on state changes)
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/tap/alerts.env
+ExecStart=%h/tap/deploy/ops/healthcheck.sh

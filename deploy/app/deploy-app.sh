@@ -29,6 +29,11 @@ systemctl --user daemon-reload
 systemctl --user enable tap-api >/dev/null 2>&1
 systemctl --user restart tap-api
 
+say "Operations: nightly verified backup, health check every minute"
+install -m 644 "$ROOT"/deploy/ops/tap-{backup,health}.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now tap-backup.timer tap-health.timer >/dev/null 2>&1
+
 say "Edge (Caddy)"
 docker rm -f tap-edge >/dev/null 2>&1 || true
 docker run -d --name tap-edge --restart unless-stopped --network host \
