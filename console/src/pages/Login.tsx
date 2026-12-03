@@ -1,0 +1,96 @@
+import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { useState, type FormEvent } from "react";
+
+import { api, ApiError, tokenStore } from "../api/client";
+import type { LoginResponse } from "../api/types";
+import { TapMark } from "../components/ConsoleLayout";
+import { brand } from "../theme";
+
+export function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api<LoginResponse>("POST", "/auth/login", { email, password });
+      tokenStore.set(result.access_token);
+      // Full navigation: start the console with a clean in-memory state for this tenant.
+      window.location.assign("/");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Cannot reach the console. Try again.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) minmax(0, 1fr)" }, minHeight: "100vh" }}>
+      <Box
+        sx={{
+          bgcolor: brand.ink,
+          color: "#fff",
+          display: { xs: "none", md: "flex" },
+          flexDirection: "column",
+          justifyContent: "center",
+          px: 8,
+        }}
+      >
+        <Box sx={{ mb: 3 }}>
+          <TapMark inverse />
+        </Box>
+        <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1.15, maxWidth: 460 }}>
+          Sovereign Cloud, engineered for what's next.
+        </Typography>
+        <Typography sx={{ mt: 2, color: "#B9CFC8", maxWidth: 420 }}>
+          Provision compute and managed services on infrastructure you control — through one console.
+        </Typography>
+      </Box>
+      <Stack sx={{ justifyContent: "center", alignItems: "center", px: 3 }}>
+        <Box component="form" onSubmit={submit} sx={{ width: "100%", maxWidth: 360 }}>
+          <Box sx={{ display: { md: "none" }, mb: 3 }}>
+            <TapMark />
+          </Box>
+          <Typography variant="h5" sx={{ mb: 0.5 }}>
+            Sign in to Cloud Console
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 3 }}>
+            Use your TAP account.
+          </Typography>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
+          <TextField
+            label="Email"
+            type="email"
+            autoComplete="username"
+            autoFocus
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            sx={{ mb: 2 }}
+            size="medium"
+          />
+          <TextField
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            sx={{ mb: 3 }}
+            size="medium"
+          />
+          <Button type="submit" variant="contained" fullWidth size="large" disabled={busy}>
+            {busy ? "Signing in…" : "Sign in"}
+          </Button>
+        </Box>
+      </Stack>
+    </Box>
+  );
+}
