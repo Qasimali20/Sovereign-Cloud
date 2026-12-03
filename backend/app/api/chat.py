@@ -134,6 +134,13 @@ async def chat_completions(request: Request, platform: PlatformDep):
     resource = await run_in_threadpool(_endpoint_for_key, request)
     if resource is None:
         return _openai_error(401, "Invalid API key.", "authentication_error", "invalid_api_key")
+    retry_after = request.app.state.key_limiter.retry_after(resource.id)
+    if retry_after:
+        limit = request.app.state.key_limiter.limit
+        response = _openai_error(429, f"Rate limit reached: {limit} requests per minute for this key. "
+                                      f"Retry in {retry_after} s.", "rate_limit_error", "rate_limit_exceeded")
+        response.headers["Retry-After"] = str(retry_after)
+        return response
     if resource.status != "running":
         return _openai_error(409, "This endpoint is not running. Start it in the console.", code="endpoint_stopped")
     model = _model_for(platform, resource)

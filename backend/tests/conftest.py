@@ -21,7 +21,8 @@ def orchestrator() -> FakeOrchestrator:
 @pytest.fixture
 def app(orchestrator):
     settings = Settings(database_url="sqlite://", orchestrator="fake", model_backend="fake",
-                        public_base_url="https://tap.example.com", max_vms_per_project=2)
+                        public_base_url="https://tap.example.com", max_vms_per_project=2,
+                        api_key_requests_per_minute=5)
     app = create_app(settings, orchestrator=orchestrator, backend=FakeBackend(), run_metering=False)
     engine = app.state.sessions.kw["bind"]
     Base.metadata.create_all(engine)
@@ -31,7 +32,7 @@ def app(orchestrator):
             db.add(org)
             db.flush()
             db.add(User(organization_id=org.id, email=email, name=name + " Admin",
-                        password_hash=hash_password(PASSWORD), role="admin"))
+                        password_hash=hash_password(PASSWORD), role="admin", is_platform_admin=slug == "tmc"))
             db.add(Project(organization_id=org.id, name=f"{slug}-prod", namespace=f"tap-{slug}-prod-abc123"))
         db.commit()
     return app

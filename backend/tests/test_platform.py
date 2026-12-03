@@ -216,3 +216,13 @@ def test_stopped_resources_are_not_metered(client, app, tmc):
     client.post(f"/v1/projects/{project}/vms/{vm['resource']['id']}:stop", headers=headers)
     with app.state.sessions() as db:
         assert sample_once(db, app.state.platform, seconds=60) == 0
+
+
+def test_api_keys_are_rate_limited(client, tmc):
+    ep = make_endpoint(client, tmc)
+    key = {"Authorization": f"Bearer {ep['api_key']}"}
+    body = {"messages": [{"role": "user", "content": "hi"}]}
+    codes = [client.post("/v1/chat/completions", headers=key, json=body).status_code for _ in range(6)]
+    assert codes == [200] * 5 + [429]  # the limit is 5 per minute in tests
+    r = client.post("/v1/chat/completions", headers=key, json=body)
+    assert r.json()["error"]["code"] == "rate_limit_exceeded" and int(r.headers["Retry-After"]) > 0

@@ -20,6 +20,8 @@ def user_view(user: User) -> dict:
         "email": user.email,
         "name": user.name,
         "role": user.role,
+        "is_platform_admin": user.is_platform_admin,
+        "must_change_password": user.must_change_password,
         "organization": {"id": user.organization.id, "name": user.organization.name, "slug": user.organization.slug},
     }
 

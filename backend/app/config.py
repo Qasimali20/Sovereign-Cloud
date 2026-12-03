@@ -41,6 +41,7 @@ class Settings(BaseSettings):
 
     allowed_origins: list[str] = []
     login_attempts_per_minute: int = 10
+    api_key_requests_per_minute: int = 60
 
 
 @lru_cache

@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import auth, catalog, chat, operations, resources
+from app.api import accounts, auth, catalog, chat, operations, resources
 from app.catalog import load_catalog
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
@@ -17,7 +17,7 @@ from app.metering import run_sampler
 from app.model_backend import BackendError, ModelBackend, build_model_backend
 from app.orchestrator import build_orchestrator
 from app.orchestrator.base import Orchestrator, OrchestratorError
-from app.security import KeyBox, LoginThrottle
+from app.security import KeyBox, LoginThrottle, RateLimiter
 from app.services import Platform
 
 log = logging.getLogger("tap")
@@ -66,6 +66,7 @@ def create_app(
     app.state.sessions = sessions
     app.state.platform = platform
     app.state.throttle = LoginThrottle()
+    app.state.key_limiter = RateLimiter(settings.api_key_requests_per_minute)
 
     if settings.allowed_origins:
         app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=False,
@@ -91,6 +92,6 @@ def create_app(
     def healthz() -> dict:
         return {"ok": True}
 
-    for module in (auth, catalog, resources, operations, chat):
+    for module in (auth, accounts, catalog, resources, operations, chat):
         app.include_router(module.router, prefix="/v1")
     return app

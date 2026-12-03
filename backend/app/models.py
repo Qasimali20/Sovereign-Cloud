@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import JSON, Float, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, new_id, now
@@ -25,7 +25,13 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254), unique=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(16), default="member")  # admin | member
+    role: Mapped[str] = mapped_column(String(16), default="member")  # admin | member (within the organisation)
+    # TMC operators: can create and list customer organisations. Never granted through the API.
+    is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Set when someone else chose the password (new user, reset): the console asks for a new one first.
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Tokens issued before this moment are rejected, so a password change signs out every other session.
+    password_changed_at: Mapped[float] = mapped_column(Float, default=0, server_default="0")
     created_at: Mapped[float] = mapped_column(Float, default=now)
 
     organization: Mapped[Organization] = relationship(lazy="joined")

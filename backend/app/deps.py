@@ -33,12 +33,29 @@ def current_user(request: Request, db: DB) -> User:
     token = bearer(request)
     claims = decode_token(request.app.state.settings.secret_key, token) if token else None
     user = db.get(User, claims["sub"]) if claims else None
-    if user is None or user.organization_id != claims["org"]:
+    if (user is None or user.organization_id != claims["org"]
+            or claims.get("iat", 0) < int(user.password_changed_at)):
         raise HTTPException(401, "Sign in again", headers={"WWW-Authenticate": "Bearer"})
     return user
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
+
+
+def org_admin(user: CurrentUser) -> User:
+    if user.role != "admin":
+        raise HTTPException(403, "Only organisation admins can do this.")
+    return user
+
+
+def platform_admin(user: CurrentUser) -> User:
+    if not user.is_platform_admin:
+        raise HTTPException(403, "Only platform operators can do this.")
+    return user
+
+
+OrgAdmin = Annotated[User, Depends(org_admin)]
+PlatformAdmin = Annotated[User, Depends(platform_admin)]
 
 
 def not_found(what: str) -> HTTPException:

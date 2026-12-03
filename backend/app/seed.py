@@ -13,18 +13,13 @@ import sys
 
 from sqlalchemy import select
 
+from app.api.accounts import namespace_for
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
 from app.models import Organization, Project, User
 from app.security import hash_password
 
 SLUG = re.compile(r"^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$")
-
-
-def namespace_for(prefix: str, org_slug: str, project: str) -> str:
-    """Kubernetes namespace for a project: readable, unique, and within the 63-character limit."""
-    base = f"{prefix}{org_slug}-{project}"[:56].rstrip("-")
-    return f"{base}-{secrets.token_hex(3)}"
 
 
 def main() -> int:
@@ -34,6 +29,8 @@ def main() -> int:
     parser.add_argument("--email", required=True)
     parser.add_argument("--name", required=True, help="the admin's display name")
     parser.add_argument("--project", required=True, help="first project name")
+    parser.add_argument("--platform-admin", action="store_true",
+                        help="make this user a TMC platform operator (can create customer organisations)")
     args = parser.parse_args()
     if not SLUG.match(args.slug) or not SLUG.match(args.project):
         parser.error("--slug and --project: lowercase letters, numbers and dashes")
@@ -51,7 +48,8 @@ def main() -> int:
             db.add(org)
             db.flush()
         db.add(User(organization_id=org.id, email=args.email.lower(), name=args.name,
-                    password_hash=hash_password(password), role="admin"))
+                    password_hash=hash_password(password), role="admin",
+                    is_platform_admin=args.platform_admin))
         if not db.scalar(select(Project).where(Project.organization_id == org.id, Project.name == args.project)):
             db.add(Project(organization_id=org.id, name=args.project,
                            namespace=namespace_for(settings.namespace_prefix, args.slug, args.project)))

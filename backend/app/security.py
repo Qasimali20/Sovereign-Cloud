@@ -81,6 +81,29 @@ class KeyBox:
         return self._fernet.decrypt(token.encode()).decode()
 
 
+class RateLimiter:
+    """At most `limit` requests per `window` seconds for each key, as a sliding window.
+
+    Kept in memory: the API runs as one process. Behind several replicas this would move to a shared store.
+    """
+
+    def __init__(self, limit: int, window: float = 60) -> None:
+        self.limit = limit
+        self.window = window
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def retry_after(self, key: str) -> int:
+        """Record a request and return 0, or the whole seconds to wait if the key is over its limit."""
+        current = time.monotonic()
+        hits = self._hits[key]
+        while hits and hits[0] <= current - self.window:
+            hits.popleft()
+        if len(hits) >= self.limit:
+            return max(1, int(hits[0] + self.window - current) + 1)
+        hits.append(current)
+        return 0
+
+
 class LoginThrottle:
     """Failed logins per email and per client address, in a sliding window."""
 
