@@ -5,7 +5,9 @@ OpenAI chat-completions protocol, so a single HTTP client covers them all; the c
 model lives. Replicas are tried in order until one accepts the request (failover, not load balancing).
 """
 
+import hashlib
 import json
+import math
 from collections.abc import AsyncIterator
 from typing import Any, Protocol
 
@@ -22,6 +24,7 @@ class ModelBackend(Protocol):
     async def health(self, model: Model) -> bool: ...
     async def chat(self, model: Model, body: dict[str, Any]) -> dict[str, Any]: ...
     def chat_stream(self, model: Model, body: dict[str, Any]) -> AsyncIterator[dict[str, Any]]: ...
+    async def embeddings(self, model: Model, inputs: list[str]) -> dict[str, Any]: ...
     async def aclose(self) -> None: ...
 
 
@@ -60,11 +63,17 @@ class OpenAICompatBackend:
         return False
 
     async def chat(self, model: Model, body: dict[str, Any]) -> dict[str, Any]:
-        payload = upstream_body(model, body, stream=False)
+        return await self._post(model, "/chat/completions", upstream_body(model, body, stream=False))
+
+    async def embeddings(self, model: Model, inputs: list[str]) -> dict[str, Any]:
+        return await self._post(model, "/embeddings", {"model": model.upstream.model, "input": inputs})
+
+    async def _post(self, model: Model, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """POST to the first replica that answers; a 5xx or connection failure moves on to the next."""
         last = "no replica configured"
         for base in model.upstream.replicas:
             try:
-                r = await self._http.post(f"{base}/chat/completions", json=payload)
+                r = await self._http.post(f"{base}{path}", json=payload)
             except httpx.HTTPError as exc:
                 last = f"{type(exc).__name__}"
                 continue
@@ -144,6 +153,18 @@ class FakeBackend:
             "choices": [{"index": 0, "message": {"role": "assistant", "content": self.REPLY}, "finish_reason": "stop"}],
             "usage": self._usage(body),
         }
+
+    async def embeddings(self, model: Model, inputs: list[str]) -> dict[str, Any]:
+        """Deterministic unit vectors derived from each input, so equal texts embed equally."""
+        size = model.dimensions or 8
+        data = []
+        for i, text in enumerate(inputs):
+            raw = [b - 127.5 for b in hashlib.sha256(text.encode()).digest() * (size // 32 + 1)][:size]
+            norm = math.sqrt(sum(x * x for x in raw)) or 1.0
+            data.append({"object": "embedding", "index": i, "embedding": [x / norm for x in raw]})
+        tokens = sum(len(t.split()) + 1 for t in inputs)
+        return {"object": "list", "data": data, "model": model.upstream.model,
+                "usage": {"prompt_tokens": tokens, "total_tokens": tokens}}
 
     async def chat_stream(self, model: Model, body: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         for word in self.REPLY.split(" "):

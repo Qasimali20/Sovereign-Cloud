@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -72,7 +73,9 @@ class Model(BaseModel):
     description: str = ""
     params: str
     context: int
-    vision: bool = False  # accepts images in chat messages
+    kind: Literal["chat", "embedding"] = "chat"
+    vision: bool = False  # chat models: accepts images in messages
+    dimensions: int | None = None  # embedding models: full vector size (Matryoshka: shorter prefixes are valid)
     price_per_million: TokenPrices
     upstream: Upstream
 
