@@ -18,6 +18,7 @@ from app.db import now
 from app.deps import DB, CurrentUser, OrgAdmin, PlatformAdmin
 from app.models import Organization, Project, Resource, User
 from app.security import hash_password, issue_token, verify_password
+from app.services import capacity
 
 router = APIRouter(tags=["accounts"])
 
@@ -240,3 +241,9 @@ def create_organization(body: NewOrganization, request: Request, operator: Platf
     db.commit()
     return {"id": org.id, "name": org.name, "slug": org.slug, "project": project.name,
             "admin": {"email": admin.email, "temporary_password": password}}
+
+
+@router.get("/admin/capacity")
+def platform_capacity(request: Request, operator: PlatformAdmin, db: DB) -> dict:
+    """How much of TAP's ceiling is handed out, across all tenants."""
+    return capacity(db, request.app.state.platform)

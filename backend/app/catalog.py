@@ -20,6 +20,7 @@ class Flavour(BaseModel):
     name: str
     vcpu: int
     memory_gb: int
+    disk_gb: int = 20  # persistent root disk
 
 
 class DatabasePlan(BaseModel):

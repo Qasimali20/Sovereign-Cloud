@@ -68,6 +68,40 @@ def _check_quota_and_name(db: Session, platform: Platform, project: Project, kin
         raise HTTPException(409, f"A resource named {name} already exists in this project.")
 
 
+def committed(db: Session) -> dict[str, float]:
+    """What TAP has handed out across every tenant. vCPU and memory count only resources meant to run;
+    storage counts every live disk, running or not."""
+    totals = {"vcpu": 0.0, "memory_gb": 0.0, "storage_gb": 0.0}
+    live = db.scalars(select(Resource).where(Resource.kind.in_(("vm", "database")), Resource.deleted_at.is_(None)))
+    for r in live:
+        n = r.spec.get("instances", 1)
+        if r.spec.get("desired", "running") == "running":
+            totals["vcpu"] += r.spec["vcpu"] * n
+            totals["memory_gb"] += r.spec["memory_gb"] * n
+        totals["storage_gb"] += r.spec.get("storage_gb", 0) * n
+    return totals
+
+
+def capacity(db: Session, platform: Platform) -> dict[str, dict[str, float]]:
+    s = platform.settings
+    limits = {"vcpu": s.capacity_vcpu, "memory_gb": s.capacity_memory_gb, "storage_gb": s.capacity_storage_gb}
+    used = committed(db)
+    return {"limits": limits, "used": used, "free": {k: max(0.0, limits[k] - used[k]) for k in limits}}
+
+
+def _check_capacity(db: Session, platform: Platform, vcpu: float, memory_gb: float, storage_gb: float) -> None:
+    """Refuse work the platform cannot host. The message says what is free, never who is using the rest."""
+    free = capacity(db, platform)["free"]
+    short = [label for label, need, have in (
+        ("vCPU", vcpu, free["vcpu"]), ("GB of memory", memory_gb, free["memory_gb"]),
+        ("GB of storage", storage_gb, free["storage_gb"])) if need > have]
+    if short:
+        available = (f"{free['vcpu']:g} vCPU, {free['memory_gb']:g} GB of memory and "
+                     f"{free['storage_gb']:g} GB of storage are available")
+        raise HTTPException(409, f"Not enough capacity on TMC Cloud right now ({', '.join(short)}): {available}. "
+                                 "Choose a smaller size, stop something you are not using, or contact support.")
+
+
 def _record(db: Session, project: Project, kind: str, name: str, k8s: str, spec: dict[str, Any],
             **extra: Any) -> tuple[Resource, Operation]:
     resource = Resource(project_id=project.id, kind=kind, name=name, k8s_name=k8s,
@@ -90,17 +124,18 @@ def create_vm(db: Session, platform: Platform, project: Project, name: str, flav
     if not SSH_KEY.match(ssh_public_key):
         raise HTTPException(400, "Paste an OpenSSH public key (for example the contents of ~/.ssh/id_ed25519.pub).")
     _check_quota_and_name(db, platform, project, "vm", name)
+    _check_capacity(db, platform, flavour.vcpu, flavour.memory_gb, flavour.disk_gb)
 
     k8s = k8s_name(name)
     prices = platform.catalog.price_book["vm"]
     spec = {
-        "flavour": flavour.id, "vcpu": flavour.vcpu, "memory_gb": flavour.memory_gb, "storage_gb": 0,
+        "flavour": flavour.id, "vcpu": flavour.vcpu, "memory_gb": flavour.memory_gb, "storage_gb": flavour.disk_gb,
         "instances": 1, "image": "Ubuntu 24.04 LTS", "prices": prices.model_dump(), "desired": "running",
     }
     orch = platform.orchestrator
     orch.ensure_namespace(project.namespace)
-    orch.create_vm(project.namespace, k8s, VMSpec(flavour.vcpu, flavour.memory_gb, ssh_public_key,
-                                                  platform.settings.vm_image))
+    orch.create_vm(project.namespace, k8s, VMSpec(flavour.vcpu, flavour.memory_gb, flavour.disk_gb,
+                                                  ssh_public_key, platform.settings.vm_image_source))
     try:
         return _record(db, project, "vm", name, k8s, spec)
     except Exception:
@@ -115,6 +150,8 @@ def create_database(db: Session, platform: Platform, project: Project, name: str
     if plan is None:
         raise HTTPException(400, f"Unknown database plan {plan_id!r}.")
     _check_quota_and_name(db, platform, project, "database", name)
+    n = plan.instances
+    _check_capacity(db, platform, plan.vcpu * n, plan.memory_gb * n, plan.storage_gb * n)
 
     k8s = k8s_name(name)
     prices = platform.catalog.price_book["database"]
@@ -207,6 +244,10 @@ def refresh(db: Session, platform: Platform, resource: Resource, llm_healthy: bo
 def set_running(db: Session, platform: Platform, resource: Resource, running: bool) -> Resource:
     orch = platform.orchestrator
     ns, name = resource.namespace, resource.k8s_name
+    already_running = resource.spec.get("desired", "running") == "running"
+    if running and not already_running and resource.kind in ("vm", "database"):
+        n = resource.spec.get("instances", 1)
+        _check_capacity(db, platform, resource.spec["vcpu"] * n, resource.spec["memory_gb"] * n, 0)
     if resource.kind == "vm":
         (orch.start_vm if running else orch.stop_vm)(ns, name)
     elif resource.kind == "database":

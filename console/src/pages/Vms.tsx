@@ -17,7 +17,11 @@ export function VmList() {
     <ResourceList
       kind="vm"
       columns={[
-        { label: "Machine type", value: (r) => `${String(r.spec.flavour)} · ${String(r.spec.vcpu)} vCPU · ${String(r.spec.memory_gb)} GB` },
+        {
+          label: "Machine type",
+          value: (r) =>
+            `${String(r.spec.flavour)} · ${String(r.spec.vcpu)} vCPU · ${String(r.spec.memory_gb)} GB · ${String(r.spec.storage_gb)} GB disk`,
+        },
         { label: "Image", value: (r) => String(r.spec.image ?? "") },
         { label: "SSH", value: (r) => (r.connection ? `${String(r.connection.host)}:${String(r.connection.port)}` : "—") },
       ]}
@@ -88,7 +92,7 @@ export function VmCreate() {
             <TextField select label="Machine type" value={flavourId} onChange={(e) => setFlavourId(e.target.value)}>
               {catalog.flavours.map((f) => (
                 <MenuItem key={f.id} value={f.id}>
-                  {f.name} — {f.vcpu} vCPU · {f.memory_gb} GB memory
+                  {f.name} — {f.vcpu} vCPU · {f.memory_gb} GB memory · {f.disk_gb ?? 20} GB disk
                 </MenuItem>
               ))}
             </TextField>
@@ -101,8 +105,8 @@ export function VmCreate() {
                 </TextField>
               </Grid>
               <Grid size={4}>
-                <TextField select label="Boot disk" value="container" helperText="Reset when the VM restarts">
-                  <MenuItem value="container">Ephemeral image disk</MenuItem>
+                <TextField select label="Boot disk" value="persistent" helperText="Kept across restarts; deleted with the VM">
+                  <MenuItem value="persistent">Persistent disk · {flavour?.disk_gb ?? 20} GB</MenuItem>
                 </TextField>
               </Grid>
             </Grid>
@@ -127,6 +131,7 @@ export function VmCreate() {
               lines={[
                 { label: `${flavour.vcpu} vCPU`, monthly: flavour.vcpu * prices.vcpu_hour * h },
                 { label: `${flavour.memory_gb} GB memory`, monthly: flavour.memory_gb * prices.memory_gb_hour * h },
+                { label: `${flavour.disk_gb ?? 20} GB disk`, monthly: (flavour.disk_gb ?? 20) * prices.storage_gb_hour * h },
               ]}
               submitLabel="Create VM"
               submitting={create.isPending}
@@ -154,6 +159,7 @@ export function VmDetail() {
                   ["Machine type", String(vm.spec.flavour)],
                   ["vCPUs", String(vm.spec.vcpu)],
                   ["Memory", `${String(vm.spec.memory_gb)} GB`],
+                  ["Disk", `${String(vm.spec.storage_gb)} GB persistent`],
                   ["Image", String(vm.spec.image)],
                 ]}
               />

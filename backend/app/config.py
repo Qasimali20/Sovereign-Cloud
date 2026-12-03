@@ -26,13 +26,21 @@ class Settings(BaseSettings):
     orchestrator: str = "kubernetes"
     kubeconfig: str | None = None
     namespace_prefix: str = "tap-"
-    vm_image: str = "quay.io/containerdisks/ubuntu:24.04"
+    # Golden guest image (namespace/name of the DataVolume made by deploy/substrate/50-prepare-images.sh).
+    vm_image_source: str = "tap-images/ubuntu-2404"
     # Address tenants use to reach NodePort services. Empty: the node's InternalIP.
     node_public_address: str = ""
 
     # "openai" forwards to the model servers named in the catalogue; "fake" answers locally.
     model_backend: str = "openai"
     public_base_url: str = "http://localhost:5171"
+
+    # Ceiling on everything TAP runs, across all tenants. The node also serves models, so these are what TAP
+    # may take, not what the hardware has. Stopped VMs and hibernated databases release vCPU and memory but
+    # keep their disks.
+    capacity_vcpu: int = 12
+    capacity_memory_gb: int = 24
+    capacity_storage_gb: int = 500
 
     max_vms_per_project: int = 5
     max_databases_per_project: int = 3

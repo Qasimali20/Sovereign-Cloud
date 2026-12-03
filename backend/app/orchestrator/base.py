@@ -19,8 +19,9 @@ class OrchestratorError(Exception):
 class VMSpec:
     vcpu: int
     memory_gb: int
+    disk_gb: int
     ssh_public_key: str
-    image: str
+    image_source: str  # namespace/name of the golden image the root disk is cloned from
 
 
 @dataclass(frozen=True)

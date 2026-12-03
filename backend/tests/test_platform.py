@@ -205,7 +205,7 @@ def test_sampler_meters_running_resources_with_instance_count(client, app, tmc):
         assert set(samples) == {2, 6}  # VM: 2 vCPU; database: 2 vCPU × 3 instances
         result = usage(db, platform.catalog, tmc[1], 0, 1e12)
     vm, database = result["compute"]["vm"], result["compute"]["database"]
-    assert vm["cost"] == pytest.approx(2 * 5.60 + 4 * 1.40)  # one hour of a medium VM
+    assert vm["cost"] == pytest.approx(2 * 5.60 + 4 * 1.40 + 40 * 0.056)  # one hour of a medium VM and its disk
     assert database["cost"] == pytest.approx(6 * 8.40 + 12 * 1.68 + 60 * 0.056)
     fixed = sum(c["total"] for c in result["platform_charges"])  # none on the DGX catalogue
     assert result["total"] == pytest.approx(vm["cost"] + database["cost"] + fixed)
@@ -227,3 +227,33 @@ def test_api_keys_are_rate_limited(client, tmc):
     assert codes == [200] * 5 + [429]  # the limit is 5 per minute in tests
     r = client.post("/v1/chat/completions", headers=key, json=body)
     assert r.json()["error"]["code"] == "rate_limit_exceeded" and int(r.headers["Retry-After"]) > 0
+
+
+# Capacity ceiling (across all tenants)
+
+def test_capacity_ceiling_refuses_work_the_platform_cannot_host(client, app, tmc, globex):
+    settings = app.state.platform.settings
+    settings.capacity_vcpu, settings.capacity_memory_gb, settings.capacity_storage_gb = 4, 8, 200
+    body = {"flavour": "medium", "ssh_public_key": SSH_KEY}  # 2 vCPU, 4 GB, 40 GB disk
+    assert create(client, tmc, "vms", {**body, "name": "a"}).status_code == 202
+    assert create(client, globex, "vms", {**body, "name": "b"}).status_code == 202  # ceiling is shared
+    r = create(client, tmc, "vms", {"name": "c", "flavour": "small", "ssh_public_key": SSH_KEY})
+    assert r.status_code == 409 and "Not enough capacity" in r.json()["detail"]
+    assert "globex" not in r.json()["detail"].lower()  # never says who holds the rest
+
+    headers, project = tmc
+    vm_a = client.get(f"/v1/projects/{project}/vms", headers=headers).json()[0]
+    client.post(f"/v1/projects/{project}/vms/{vm_a['id']}:stop", headers=headers)  # stopping frees CPU and memory
+    assert create(client, tmc, "vms", {"name": "c", "flavour": "small", "ssh_public_key": SSH_KEY}).status_code == 202
+    r = client.post(f"/v1/projects/{project}/vms/{vm_a['id']}:start", headers=headers)
+    assert r.status_code == 409  # no room to start it again until something else stops
+
+    cap = client.get("/v1/admin/capacity", headers=headers).json()
+    assert cap["used"] == {"vcpu": 3, "memory_gb": 6, "storage_gb": 100}  # the stopped VM still holds its disk
+    assert client.get("/v1/admin/capacity", headers=globex[0]).status_code == 403
+
+
+def test_database_capacity_counts_every_instance(client, app, tmc):
+    app.state.platform.settings.capacity_vcpu = 5  # a dev database needs 1 vCPU x 3 instances
+    assert create(client, tmc, "databases", {"name": "one", "plan": "dev"}).status_code == 202
+    assert create(client, tmc, "databases", {"name": "two", "plan": "dev"}).status_code == 409

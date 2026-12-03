@@ -6,9 +6,9 @@
 region: {id: sovereign-1, name: "sovereign-1 (on-premise)", zone: sovereign-1-a}
 
 flavours:
-  - {id: small,  name: small,  vcpu: 1, memory_gb: 2}
-  - {id: medium, name: medium, vcpu: 2, memory_gb: 4}
-  - {id: large,  name: large,  vcpu: 4, memory_gb: 8}
+  - {id: small,  name: small,  vcpu: 1, memory_gb: 2, disk_gb: 20}
+  - {id: medium, name: medium, vcpu: 2, memory_gb: 4, disk_gb: 40}
+  - {id: large,  name: large,  vcpu: 4, memory_gb: 8, disk_gb: 80}
 
 database_plans:   # every plan runs three instances (one primary, two replicas)
   - {id: dev,      name: dev,      vcpu: 1, memory_gb: 2, storage_gb: 10, instances: 3}
@@ -16,7 +16,7 @@ database_plans:   # every plan runs three instances (one primary, two replicas)
 
 # Unit prices for metered compute. Rated per resource type, so a database vCPU can cost more than a VM's.
 price_book:
-  vm:       {vcpu_hour: 5.60, memory_gb_hour: 1.40, storage_gb_hour: 0}
+  vm:       {vcpu_hour: 5.60, memory_gb_hour: 1.40, storage_gb_hour: 0.056}
   database: {vcpu_hour: 8.40, memory_gb_hour: 1.68, storage_gb_hour: 0.056}
 
 # Fixed monthly platform charges (network, security, core compute) shown on the bill above metered usage.

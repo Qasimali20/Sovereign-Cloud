@@ -179,8 +179,10 @@ class KubernetesOrchestrator:
             "ssh_pwauth": False,
             "disable_root": True,
         })
-        vm = self._render("vm.yaml.j2", namespace=namespace, name=name, vcpu=spec.vcpu,
-                          memory_gb=spec.memory_gb, image=spec.image, user_data=user_data)
+        image_namespace, _, image_name = spec.image_source.partition("/")
+        vm = self._render("vm.yaml.j2", namespace=namespace, name=name, vcpu=spec.vcpu, memory_gb=spec.memory_gb,
+                          disk_gb=spec.disk_gb, image_namespace=image_namespace, image_name=image_name,
+                          user_data=user_data)
         service = self._render("vm-ssh-service.yaml.j2", namespace=namespace, name=name)
         self._create_custom(KUBEVIRT, namespace, vm, "Creating the virtual machine")
         self._create_core(self.core.create_namespaced_service, namespace, service, "Creating the SSH service")

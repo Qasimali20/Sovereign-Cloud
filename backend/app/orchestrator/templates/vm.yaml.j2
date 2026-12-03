@@ -1,3 +1,6 @@
+# A tenant VM with a persistent root disk: cloned from the golden image and enlarged to the machine type's
+# size (Ubuntu grows its filesystem to fit at first boot). The disk survives stop and start, and is deleted
+# with the VM, which owns it.
 apiVersion: kubevirt.io/v1
 kind: VirtualMachine
 metadata:
@@ -7,6 +10,18 @@ metadata:
     app.kubernetes.io/managed-by: tap
 spec:
   runStrategy: Always
+  dataVolumeTemplates:
+    - metadata:
+        name: {{ (name ~ "-root") | tojson }}
+      spec:
+        source:
+          pvc:
+            namespace: {{ image_namespace | tojson }}
+            name: {{ image_name | tojson }}
+        storage:
+          resources:
+            requests:
+              storage: {{ (disk_gb ~ "Gi") | tojson }}
   template:
     metadata:
       labels:
@@ -31,8 +46,8 @@ spec:
           pod: {}
       volumes:
         - name: rootdisk
-          containerDisk:
-            image: {{ image | tojson }}
+          dataVolume:
+            name: {{ (name ~ "-root") | tojson }}
         - name: cloudinit
           cloudInitNoCloud:
             userData: {{ user_data | tojson }}

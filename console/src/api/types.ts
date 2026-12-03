@@ -67,6 +67,8 @@ export interface Flavour {
   name: string;
   vcpu: number;
   memory_gb: number;
+  /** Persistent root disk of a VM machine type. */
+  disk_gb?: number;
 }
 
 export interface DatabasePlan extends Flavour {

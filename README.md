@@ -48,6 +48,7 @@ sudo NODE_IP=<stable cluster address> EXTERNAL_IP=<address tenants use> deploy/s
 deploy/substrate/20-install-kubevirt.sh
 deploy/substrate/30-install-cdi.sh
 deploy/substrate/40-install-cnpg.sh
+deploy/substrate/50-prepare-images.sh  # golden Ubuntu image that every VM disk is cloned from
 deploy/substrate/99-verify.sh     # boots a test VM and a 3-instance PostgreSQL cluster, then cleans up
 ```
 
@@ -103,6 +104,7 @@ OpenAI-compatible routes, which take an endpoint's `sk-tmc-…` key. OpenAPI is 
 | Restore | `docker exec -i tap-postgres pg_restore -U tap -d tap --clean --if-exists < ~/tap-backups/<file>.dump` |
 | Health | `tap-health.timer` runs `deploy/ops/healthcheck.sh` every minute. It checks the API, console, database, Kubernetes node, KubeVirt, CloudNativePG, disk, backup freshness and every model server in the catalogue, writes `~/.local/state/tap/health.json`, and alerts when a check fails or recovers. |
 | Alerts | Put `TAP_ALERT_WEBHOOK=<incoming webhook URL>` (Slack, Teams or Google Chat) in `~/.config/tap/alerts.env`. Without it, alerts go to the journal: `journalctl --user -u tap-health`. |
+| Capacity | `TAP_CAPACITY_VCPU`, `TAP_CAPACITY_MEMORY_GB` and `TAP_CAPACITY_STORAGE_GB` (defaults 12, 24, 500) cap what TAP hands out across all tenants, because the node also serves models. Creating or starting something that would exceed them returns `409` with what is still free. Stopped VMs and hibernated databases free vCPU and memory, not their disks. `GET /v1/admin/capacity` shows the totals. |
 | Rate limits | Each model API key may make `TAP_API_KEY_REQUESTS_PER_MINUTE` requests a minute (default 60). Beyond that it gets an OpenAI-style `429` with `Retry-After`. |
 
 ## Moving to another platform
