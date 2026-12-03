@@ -14,15 +14,16 @@ export interface BillTier {
   live?: boolean;
 }
 
+/** Fixed platform tiers appear only when the platform charges them; metered workloads always appear. */
 export function billTiers(usage: Usage): BillTier[] {
-  const charge = (tier: string) => usage.platform_charges.find((c) => c.tier === tier);
-  const network = charge("network_security");
-  const core = charge("core_compute");
-  return [
-    { id: "network_security", name: network?.name ?? "Network & security", amount: network?.total ?? 0, color: brand.sage },
-    { id: "core_compute", name: core?.name ?? "Core compute", amount: core?.total ?? 0, color: brand.green },
-    { id: "workloads", name: "Workloads", amount: usage.workloads.total, color: brand.amber, live: true },
-  ];
+  const colors: Record<string, string> = { network_security: brand.sage, core_compute: brand.green };
+  const fixed = usage.platform_charges.map((c) => ({
+    id: c.tier,
+    name: c.name,
+    amount: c.total,
+    color: colors[c.tier] ?? brand.sage,
+  }));
+  return [...fixed, { id: "workloads", name: "Workloads", amount: usage.workloads.total, color: brand.amber, live: true }];
 }
 
 export function ProportionBar({ tiers, height = 10 }: { tiers: BillTier[]; height?: number }) {

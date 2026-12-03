@@ -9,7 +9,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { useCatalog, useMe, useResources, useUsage } from "../api/hooks";
 import { billTiers, ProportionBar, TierLegend } from "../components/BillSummary";
 import { IconTile } from "../components/ui";
-import { count, hours, rupeesWhole } from "../format";
+import { count, hours, rupees } from "../format";
 import { useProject } from "../project";
 import { ALL_SERVICES, DB_SERVICE, LLM_SERVICE, PINNED, VM_SERVICE } from "../services";
 import { brand } from "../theme";
@@ -87,7 +87,7 @@ export function Home() {
                 </Link>
               </Stack>
               <Typography sx={{ fontSize: 32, fontWeight: 600, color: "primary.dark", mt: 0.5 }}>
-                {usage ? rupeesWhole(usage.total) : "–"}
+                {usage ? rupees(usage.total) : "–"}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 Estimated charges this billing period

@@ -19,23 +19,9 @@ price_book:
   vm:       {vcpu_hour: 5.60, memory_gb_hour: 1.40, storage_gb_hour: 0}
   database: {vcpu_hour: 8.40, memory_gb_hour: 1.68, storage_gb_hour: 0.056}
 
-# Fixed monthly platform charges, shown on the bill above the metered workloads.
-platform_charges:
-  - tier: network_security
-    name: Network & security
-    lines:
-      - {name: Dedicated public IPv4, detail: 2 addresses, monthly: 2044}
-      - {name: Managed TLS certificates, detail: 5 certificates, auto-renewed, monthly: 3500}
-      - {name: Global load balancer, detail: 1 forwarding rule, monthly: 5152}
-      - {name: Egress bandwidth, detail: 160 GB, monthly: 5376}
-      - {name: WAF & DDoS protection, detail: always on, monthly: 13720}
-  - tier: core_compute
-    name: Core compute
-    lines:
-      - {name: Kubernetes control plane, detail: managed, highly available, monthly: 20160}
-      - {name: Worker node, detail: 8 vCPU / 32 GB, monthly: 59920}
-      - {name: Autoscaling headroom, detail: reserved capacity for expansion, monthly: 14980}
-      - {name: Block storage, detail: SSD, 300 GB, monthly: 14280}
+# Fixed monthly platform charges (network, security, core compute) shown on the bill above metered usage.
+# None on the development fleet: the bill shows only what tenants actually use. Production sets real ones.
+platform_charges: []
 
 # Private LLM endpoints. `upstream` is where the model is served; several replicas fail over in order.
 models:

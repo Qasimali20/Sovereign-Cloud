@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { useUsage } from "../api/hooks";
 import { billTiers, ProportionBar, TierLegend } from "../components/BillSummary";
 import { IconTile, Loading, PageHeader } from "../components/ui";
-import { billingPeriod, count, hours, rupees, rupeesWhole } from "../format";
+import { billingPeriod, count, hours, rupees } from "../format";
 import { useProject } from "../project";
 import { brand } from "../theme";
 
@@ -84,7 +84,7 @@ export function Billing() {
             <ReceiptLongOutlined fontSize="small" />
             <Typography variant="body2">Estimated charges this period</Typography>
           </Stack>
-          <Typography sx={{ fontSize: 36, fontWeight: 700, color: brand.green }}>{rupeesWhole(usage.total)}</Typography>
+          <Typography sx={{ fontSize: 36, fontWeight: 700, color: brand.green }}>{rupees(usage.total)}</Typography>
           <Typography variant="body2" sx={{ color: "#D7E5E0", mb: 2 }}>
             One bill — networking, compute and AI, consolidated.
           </Typography>

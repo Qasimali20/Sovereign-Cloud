@@ -207,7 +207,8 @@ def test_sampler_meters_running_resources_with_instance_count(client, app, tmc):
     vm, database = result["compute"]["vm"], result["compute"]["database"]
     assert vm["cost"] == pytest.approx(2 * 5.60 + 4 * 1.40)  # one hour of a medium VM
     assert database["cost"] == pytest.approx(6 * 8.40 + 12 * 1.68 + 60 * 0.056)
-    assert result["total"] == pytest.approx(vm["cost"] + database["cost"] + 29792 + 109340)
+    fixed = sum(c["total"] for c in result["platform_charges"])  # none on the DGX catalogue
+    assert result["total"] == pytest.approx(vm["cost"] + database["cost"] + fixed)
 
 
 def test_stopped_resources_are_not_metered(client, app, tmc):
