@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app import inference_billing
 from app.api.resources import PlatformDep
 from app.catalog import Model
 from app.deps import DB, OwnedProject, bearer, owned_resource
@@ -67,6 +68,7 @@ def _record_usage(request: Request, resource: Resource, input_tokens: int, outpu
     with request.app.state.sessions() as db:
         db.add(TokenUsage(project_id=resource.project_id, resource_id=resource.id,
                           input_tokens=input_tokens, output_tokens=output_tokens, source=source))
+        inference_billing.charge(db, resource, input_tokens, output_tokens)  # deduct from a prepaid balance
         db.commit()
 
 
@@ -85,6 +87,9 @@ async def playground(project: OwnedProject, resource_id: str, body: PlaygroundRe
     model = _model_for(platform, resource)
     if resource.status != "running" or model is None:
         return JSONResponse({"detail": "The endpoint is not running."}, status_code=409)
+    if await run_in_threadpool(inference_billing.balance_exhausted, db, resource):
+        return JSONResponse({"detail": "Your prepaid balance is exhausted. Add credit to continue."},
+                            status_code=402)
     if model.kind != "chat":
         return JSONResponse({"detail": "This endpoint serves embeddings; use the embeddings tester."}, status_code=400)
 
@@ -166,6 +171,9 @@ async def chat_completions(request: Request, platform: PlatformDep):
         return response
     if resource.status != "running":
         return _openai_error(409, "This endpoint is not running. Start it in the console.", code="endpoint_stopped")
+    if await run_in_threadpool(inference_billing.exhausted_by_id, request.app.state.sessions, resource.id):
+        return _openai_error(402, "Your prepaid balance is exhausted. Add credit in the console to continue.",
+                             "insufficient_quota", "insufficient_quota")
     model = _model_for(platform, resource)
     if model is not None and model.kind != "chat":
         return _openai_error(400, f"`{resource.spec['model']}` is an embedding model. Use /v1/embeddings.",

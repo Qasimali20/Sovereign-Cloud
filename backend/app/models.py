@@ -2,7 +2,18 @@
 
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, UniqueConstraint, false
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, new_id, now
@@ -16,6 +27,26 @@ class Organization(Base):
     slug: Mapped[str] = mapped_column(String(63), unique=True)
     created_at: Mapped[float] = mapped_column(Float, default=now)
 
+    # Customer identity and activation (billing journey). customer_id is assigned at signup and never changes.
+    customer_id: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
+    account_type: Mapped[str] = mapped_column(String(16), default="business", server_default="business")
+    company_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    department: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    activation_status: Mapped[str] = mapped_column(String(16), default="registered", server_default="registered")
+    # Billing profile, collected during account activation; printed on invoices.
+    legal_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    ntn: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    strn: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    billing_address: Mapped[str] = mapped_column(String(400), default="", server_default="")
+    city: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    billing_contact_name: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    billing_contact_email: Mapped[str] = mapped_column(String(254), default="", server_default="")
+    billing_contact_phone: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    technical_contact: Mapped[str] = mapped_column(String(254), default="", server_default="")
+    po_required: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Cached balance in paisa (the truth is the sum of ledger_entries; this is kept in step for speed).
+    balance_cache_paisa: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
 
 class User(Base):
     __tablename__ = "users"
@@ -26,8 +57,15 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(16), default="member")  # admin | member (within the organisation)
+    # owner | member: the first user to sign up for a company is its owner (billing journey).
+    org_role: Mapped[str] = mapped_column(String(16), default="member", server_default="member")
+    phone: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # TMC operators: can create and list customer organisations. Never granted through the API.
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # A TMC staff role that may work the payment-verification queue without full platform admin.
+    is_payment_reviewer: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Set when someone else chose the password (new user, reset): the console asks for a new one first.
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Tokens issued before this moment are rejected, so a password change signs out every other session.
@@ -133,6 +171,13 @@ class AuditEvent(Base):
     target: Mapped[str] = mapped_column(String(200), default="")
     detail: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     ip: Mapped[str] = mapped_column(String(64), default="")
+    # Billing journey: every order status change and admin action is recorded with its before/after.
+    # actor_type is one of customer | admin | system | user.
+    actor_type: Mapped[str] = mapped_column(String(16), default="user", server_default="user")
+    entity: Mapped[str] = mapped_column(String(32), default="", server_default="")  # e.g. order, payment_proof
+    entity_id: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    from_status: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    to_status: Mapped[str] = mapped_column(String(32), default="", server_default="")
 
 
 class AccessRequest(Base):
@@ -165,3 +210,168 @@ class Notification(Base):
     body: Mapped[str] = mapped_column(String(1000), default="")
     link: Mapped[str] = mapped_column(String(200), default="")  # a console path, e.g. /vms/<id>
     read_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Billing journey: signup -> activation -> prepaid top-up orders -> payment proof -> review -> credit.
+# Money is whole paisa (see app.money). Balance is the sum of ledger_entries, cached on the organisation.
+# ---------------------------------------------------------------------------------------------------------
+
+
+class Invitation(Base):
+    """An owner invites a colleague into the same organisation (same Customer ID)."""
+
+    __tablename__ = "invitations"
+    __table_args__ = (Index("ix_invitations_org", "organization_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    email: Mapped[str] = mapped_column(String(254))
+    role: Mapped[str] = mapped_column(String(16), default="member")  # member | admin within the org
+    token: Mapped[str] = mapped_column(String(64), unique=True, default=new_id)
+    created_at: Mapped[float] = mapped_column(Float, default=now)
+    expires_at: Mapped[float] = mapped_column(Float)
+    accepted_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class Package(Base):
+    """A standard top-up package admins manage. Price includes tax; credit is what lands on the balance."""
+
+    __tablename__ = "packages"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120))
+    credit_paisa: Mapped[int] = mapped_column(BigInteger)
+    bonus_credit_paisa: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    price_paisa: Mapped[int] = mapped_column(BigInteger)
+    validity_days: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None = no expiry
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[float] = mapped_column(Float, default=now)
+
+
+class Order(Base):
+    """A prepaid top-up. Prices and the tax rate are copied on at placement, so later changes never apply."""
+
+    __tablename__ = "orders"
+    __table_args__ = (Index("ix_orders_org_created", "organization_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    order_number: Mapped[str] = mapped_column(String(32), unique=True)  # e.g. TMC-2026-000123
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    type: Mapped[str] = mapped_column(String(16))  # standard | custom
+    package_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    payment_method: Mapped[str] = mapped_column(String(16))  # bank_transfer | pay_order
+    total_paisa: Mapped[int] = mapped_column(BigInteger)   # tax-inclusive amount payable
+    net_paisa: Mapped[int] = mapped_column(BigInteger)     # total split: amount before tax
+    tax_paisa: Mapped[int] = mapped_column(BigInteger)     # total split: the tax
+    tax_rate: Mapped[float] = mapped_column(Float)         # copied from settings at placement
+    credit_paisa: Mapped[int] = mapped_column(BigInteger)  # what the balance is credited on approval
+    status: Mapped[str] = mapped_column(String(24), default="awaiting_payment")
+    expires_at: Mapped[float | None] = mapped_column(Float, nullable=True)  # unpaid orders lapse at this time
+    proforma_url: Mapped[str] = mapped_column(String(300), default="")
+    receipt_url: Mapped[str] = mapped_column(String(300), default="")
+    tax_invoice_url: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[float] = mapped_column(Float, default=now)
+
+
+class OrderLine(Base):
+    """One model line of a custom package. Rates are copied on at placement (per 1,000,000 tokens, paisa)."""
+
+    __tablename__ = "order_lines"
+    __table_args__ = (Index("ix_order_lines_order", "order_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
+    model_id: Mapped[str] = mapped_column(String(64))
+    input_tokens: Mapped[int] = mapped_column(BigInteger)
+    output_tokens: Mapped[int] = mapped_column(BigInteger)
+    input_rate_paisa_per_1m: Mapped[int] = mapped_column(BigInteger)
+    output_rate_paisa_per_1m: Mapped[int] = mapped_column(BigInteger)
+    line_total_paisa: Mapped[int] = mapped_column(BigInteger)
+
+
+class PaymentProof(Base):
+    """Evidence a customer uploads for an order. One order may have several over time; a reference is unique
+    across all proofs so the same transaction can't be claimed twice."""
+
+    __tablename__ = "payment_proofs"
+    __table_args__ = (Index("ix_payment_proofs_order", "order_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
+    method: Mapped[str] = mapped_column(String(16))  # bank_transfer | pay_order
+    amount_paisa: Mapped[int] = mapped_column(BigInteger)
+    payment_date: Mapped[float | None] = mapped_column(Float, nullable=True)
+    bank: Mapped[str] = mapped_column(String(120), default="")
+    reference: Mapped[str] = mapped_column(String(120), unique=True)  # unique across every proof
+    files: Mapped[list[str]] = mapped_column(JSON, default=list)  # stored object keys
+    note: Mapped[str] = mapped_column(String(1000), default="")
+    wht_amount_paisa: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    wht_certificate_file: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(16), default="submitted")  # submitted|withdrawn|accepted|rejected
+    reviewer_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[float] = mapped_column(Float, default=now)
+    decided_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class LedgerEntry(Base):
+    """One rupee movement. Balance is the sum of these; every top-up, trial grant, usage batch, trial
+    expiry and manual adjustment is a row. Usage is written in batches, not per request."""
+
+    __tablename__ = "ledger_entries"
+    __table_args__ = (Index("ix_ledger_org_created", "organization_id", "created_at"),)
+
+    # BigInteger on Postgres; SQLite only autoincrements INTEGER, so use that variant for the test DB.
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    type: Mapped[str] = mapped_column(String(16))  # topup | trial | usage | trial_expiry | adjustment
+    amount_paisa: Mapped[int] = mapped_column(BigInteger)  # positive credit, negative spend
+    order_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    api_key_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    model_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    tokens_in: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    tokens_out: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    expires_at: Mapped[float | None] = mapped_column(Float, nullable=True)  # trial credit expiry
+    created_at: Mapped[float] = mapped_column(Float, default=now)
+
+
+class TrialGrant(Base):
+    """Enforces one free trial per company (email domain) or per individual (verified phone)."""
+
+    __tablename__ = "trial_grants"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    email_domain: Mapped[str] = mapped_column(String(254), default="", index=True)
+    phone: Mapped[str] = mapped_column(String(32), default="", index=True)
+    granted_at: Mapped[float] = mapped_column(Float, default=now)
+    expires_at: Mapped[float] = mapped_column(Float)
+
+
+class AppSettings(Base):
+    """Admin-editable business values. One row (id='singleton'). No business value is hard-coded in code;
+    anything still unset reads as empty/zero and the admin Settings screen flags it."""
+
+    __tablename__ = "app_settings"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True, default="singleton")
+    tax_rate: Mapped[float] = mapped_column(Float, default=0.16, server_default="0.16")
+    bank_account_title: Mapped[str] = mapped_column(String(200), default="")
+    bank_name: Mapped[str] = mapped_column(String(200), default="")
+    bank_branch: Mapped[str] = mapped_column(String(200), default="")
+    bank_account_number: Mapped[str] = mapped_column(String(64), default="")
+    bank_iban: Mapped[str] = mapped_column(String(64), default="")
+    pay_order_payee: Mapped[str] = mapped_column(String(200), default="")
+    office_address: Mapped[str] = mapped_column(String(400), default="")
+    min_custom_order_paisa: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    trial_amount_paisa: Mapped[int] = mapped_column(BigInteger, default=50000, server_default="50000")
+    trial_days: Mapped[int] = mapped_column(Integer, default=14, server_default="14")
+    order_hold_hours: Mapped[int] = mapped_column(Integer, default=24, server_default="24")
+    review_hours: Mapped[int] = mapped_column(Integer, default=24, server_default="24")
+    escalation_hours: Mapped[int] = mapped_column(Integer, default=20, server_default="20")
+    zero_balance_buffer_paisa: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    updated_at: Mapped[float] = mapped_column(Float, default=now)

@@ -20,7 +20,9 @@ def orchestrator() -> FakeOrchestrator:
 
 @pytest.fixture
 def app(orchestrator):
-    settings = Settings(database_url="sqlite://", orchestrator="fake", model_backend="fake",
+    # _env_file=None keeps tests hermetic: they must not pick up a developer's backend/.env (catalogue path,
+    # database URL, keys), which would otherwise bleed in through pydantic-settings and break the suite.
+    settings = Settings(_env_file=None, database_url="sqlite://", orchestrator="fake", model_backend="fake",
                         public_base_url="https://tap.example.com", max_vms_per_project=2,
                         api_key_requests_per_minute=5)
     app = create_app(settings, orchestrator=orchestrator, backend=FakeBackend(), run_metering=False)

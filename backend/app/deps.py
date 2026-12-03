@@ -55,8 +55,17 @@ def platform_admin(user: CurrentUser) -> User:
     return user
 
 
+def payment_reviewer(user: CurrentUser) -> User:
+    """TMC staff who may work the payment-verification queue: platform operators, or the dedicated
+    payment-reviewer role that grants the queue without full platform admin."""
+    if not (user.is_platform_admin or user.is_payment_reviewer):
+        raise HTTPException(403, "Only payment reviewers can do this.")
+    return user
+
+
 OrgAdmin = Annotated[User, Depends(org_admin)]
 PlatformAdmin = Annotated[User, Depends(platform_admin)]
+PaymentReviewer = Annotated[User, Depends(payment_reviewer)]
 
 
 def not_found(what: str) -> HTTPException:

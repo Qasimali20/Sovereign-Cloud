@@ -7,6 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from app import inference_billing
 from app.api.chat import _endpoint_for_key, _openai_error, _record_usage
 from app.api.resources import PlatformDep
 from app.deps import DB, OwnedProject, owned_resource
@@ -37,6 +38,9 @@ async def create_embeddings(request: Request, platform: PlatformDep):
         return response
     if resource.status != "running":
         return _openai_error(409, "This endpoint is not running. Start it in the console.", code="endpoint_stopped")
+    if await run_in_threadpool(inference_billing.exhausted_by_id, request.app.state.sessions, resource.id):
+        return _openai_error(402, "Your prepaid balance is exhausted. Add credit in the console to continue.",
+                             "insufficient_quota", "insufficient_quota")
     model = platform.catalog.model(resource.spec["model"])
     if model is None or model.kind != "embedding":
         return _openai_error(400, f"`{resource.spec['model']}` is a chat model. Use /v1/chat/completions.",
@@ -85,6 +89,9 @@ async def try_embeddings(project: OwnedProject, resource_id: str, body: EmbedTes
     model = platform.catalog.model(resource.spec["model"])
     if resource.status != "running" or model is None:
         return JSONResponse({"detail": "The endpoint is not running."}, status_code=409)
+    if await run_in_threadpool(inference_billing.balance_exhausted, db, resource):
+        return JSONResponse({"detail": "Your prepaid balance is exhausted. Add credit to continue."},
+                            status_code=402)
     if model.kind != "embedding":
         return JSONResponse({"detail": "This endpoint serves a chat model; use the Playground."}, status_code=400)
     try:

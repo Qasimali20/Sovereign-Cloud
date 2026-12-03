@@ -1,0 +1,239 @@
+"""Customer billing surface: activate the account, see the balance and pay instructions, price and place a
+top-up order, upload a payment proof, and track orders. Money and the order lifecycle live in app.billing,
+app.ledger and app.money; these routes are the thin HTTP layer that authenticates, commits and shapes views.
+"""
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import app_settings, audit, billing, ids, ledger, money, order_status
+from app.api.resources import PlatformDep
+from app.deps import DB, CurrentUser, OrgAdmin
+from app.models import Order, OrderLine, Organization, Package, PaymentProof
+
+router = APIRouter(tags=["billing"])
+
+
+# ------------------------------------------------------------------------------------------------------------
+# Request bodies
+# ------------------------------------------------------------------------------------------------------------
+
+class Activation(BaseModel):
+    account_type: str = Field("business", pattern="^(business|individual)$")
+    legal_name: str = Field(min_length=1, max_length=200)
+    ntn: str = Field("", max_length=32)
+    strn: str = Field("", max_length=32)
+    billing_address: str = Field(min_length=1, max_length=400)
+    city: str = Field(min_length=1, max_length=120)
+    billing_contact_name: str = Field("", max_length=120)
+    billing_contact_email: str = Field("", max_length=254)
+    billing_contact_phone: str = Field("", max_length=32)
+    po_required: bool = False
+
+
+class CustomLine(BaseModel):
+    model_id: str = Field(max_length=64)
+    input_tokens: int = Field(ge=0, le=1_000_000_000_000)
+    output_tokens: int = Field(ge=0, le=1_000_000_000_000)
+
+
+class CustomQuote(BaseModel):
+    lines: list[CustomLine] = Field(min_length=1, max_length=50)
+
+
+class PlaceOrder(BaseModel):
+    type: str = Field(pattern="^(standard|custom)$")
+    payment_method: str = Field(pattern="^(bank_transfer|pay_order)$")
+    package_id: str | None = None
+    lines: list[CustomLine] | None = None
+
+
+class ProofUpload(BaseModel):
+    method: str = Field(pattern="^(bank_transfer|pay_order)$")
+    amount_paisa: int = Field(ge=0)
+    reference: str = Field(min_length=1, max_length=120)
+    bank: str = Field("", max_length=120)
+    files: list[str] = Field(default_factory=list, max_length=10)
+    note: str = Field("", max_length=1000)
+    payment_date: float | None = None
+    wht_amount_paisa: int = Field(0, ge=0)
+    wht_certificate_file: str = Field("", max_length=300)
+
+
+# ------------------------------------------------------------------------------------------------------------
+# Views
+# ------------------------------------------------------------------------------------------------------------
+
+def _settings(db: Session):
+    return app_settings.get_settings_row(db)
+
+
+def package_view(p: Package) -> dict:
+    return {"id": p.id, "name": p.name, "price_paisa": p.price_paisa, "credit_paisa": p.credit_paisa,
+            "bonus_credit_paisa": p.bonus_credit_paisa, "validity_days": p.validity_days,
+            "price": money.format_rupees(p.price_paisa),
+            "credit": money.format_rupees(p.credit_paisa + p.bonus_credit_paisa)}
+
+
+def line_view(ol: OrderLine) -> dict:
+    return {"model_id": ol.model_id, "input_tokens": ol.input_tokens, "output_tokens": ol.output_tokens,
+            "input_rate_paisa_per_1m": ol.input_rate_paisa_per_1m,
+            "output_rate_paisa_per_1m": ol.output_rate_paisa_per_1m, "line_total_paisa": ol.line_total_paisa}
+
+
+def proof_view(p: PaymentProof) -> dict:
+    return {"id": p.id, "method": p.method, "amount_paisa": p.amount_paisa, "reference": p.reference,
+            "bank": p.bank, "files": p.files, "note": p.note, "payment_date": p.payment_date,
+            "wht_amount_paisa": p.wht_amount_paisa, "status": p.status, "reason": p.reason,
+            "created_at": p.created_at, "decided_at": p.decided_at}
+
+
+def order_view(db: Session, order: Order, detail: bool = False) -> dict:
+    view = {
+        "id": order.id, "order_number": order.order_number, "type": order.type, "status": order.status,
+        "payment_method": order.payment_method, "total_paisa": order.total_paisa, "net_paisa": order.net_paisa,
+        "tax_paisa": order.tax_paisa, "tax_rate": order.tax_rate, "credit_paisa": order.credit_paisa,
+        "total": money.format_rupees(order.total_paisa), "expires_at": order.expires_at,
+        "proforma_url": order.proforma_url, "receipt_url": order.receipt_url,
+        "tax_invoice_url": order.tax_invoice_url, "created_at": order.created_at,
+    }
+    if detail:
+        view["lines"] = [line_view(ol) for ol in db.scalars(
+            select(OrderLine).where(OrderLine.order_id == order.id).order_by(OrderLine.id))]
+        proof = billing._latest_proof(db, order)
+        view["proof"] = proof_view(proof) if proof else None
+    return view
+
+
+def _pay_instructions(settings) -> dict:
+    """Bank and pay-order details for the payment page, from admin settings. Empty until an admin fills them;
+    the `unconfigured` list lets the console warn."""
+    return {
+        "bank_account_title": settings.bank_account_title, "bank_name": settings.bank_name,
+        "bank_branch": settings.bank_branch, "bank_account_number": settings.bank_account_number,
+        "bank_iban": settings.bank_iban, "pay_order_payee": settings.pay_order_payee,
+        "office_address": settings.office_address,
+        "unconfigured": app_settings.unconfigured(settings),
+    }
+
+
+# ------------------------------------------------------------------------------------------------------------
+# Routes
+# ------------------------------------------------------------------------------------------------------------
+
+def _owned_order(db: Session, user, order_id: str) -> Order:
+    order = db.get(Order, order_id)
+    if order is None or order.organization_id != user.organization_id:
+        raise HTTPException(404, "Order not found")
+    return order
+
+
+@router.get("/billing/summary")
+def summary(user: CurrentUser, db: DB) -> dict:
+    org = db.get(Organization, user.organization_id)
+    settings = _settings(db)
+    return {
+        "customer_id": org.customer_id, "activation_status": org.activation_status,
+        "balance_paisa": ledger.balance_paisa(db, org), "balance": money.format_rupees(org.balance_cache_paisa),
+        "tax_rate": settings.tax_rate, "pay_instructions": _pay_instructions(settings),
+    }
+
+
+@router.post("/billing/activate")
+def activate(body: Activation, request: Request, admin: OrgAdmin, db: DB) -> dict:
+    """Collect the billing profile and activate the account. A Customer ID is assigned once and the one-time
+    free trial is granted (once per company email domain). Idempotent on the Customer ID and the trial."""
+    org = db.get(Organization, admin.organization_id)
+    for field in ("account_type", "legal_name", "ntn", "strn", "billing_address", "city",
+                  "billing_contact_name", "billing_contact_email", "billing_contact_phone", "po_required"):
+        setattr(org, field, getattr(body, field))
+    if not org.customer_id:
+        org.customer_id = ids.next_customer_id(db)
+    org.activation_status = "activated"
+    settings = _settings(db)
+    domain = admin.email.split("@", 1)[1] if "@" in admin.email else ""
+    ledger.grant_trial(db, org, settings, email_domain=domain)
+    audit.record(db, request, admin, "account.activated", org.customer_id or org.slug,
+                 organization_id=org.id, actor_type="customer", entity="organization", entity_id=org.customer_id)
+    db.commit()
+    return summary(admin, db)
+
+
+@router.get("/billing/packages")
+def packages(user: CurrentUser, db: DB) -> list[dict]:
+    rows = db.scalars(select(Package).where(Package.is_active.is_(True))
+                      .order_by(Package.sort_order, Package.price_paisa))
+    return [package_view(p) for p in rows]
+
+
+@router.post("/billing/custom/quote")
+def custom_quote(body: CustomQuote, platform: PlatformDep, db: DB) -> dict:
+    """Live price a custom package without placing an order, so the console calculator updates as the customer
+    types. Prices come from the catalogue; the total is split into net and tax at the current rate."""
+    settings = _settings(db)
+    lines, subtotal = [], 0
+    for line in body.lines:
+        model = platform.catalog.model(line.model_id)
+        if model is None:
+            raise HTTPException(400, f"Unknown model {line.model_id!r}.")
+        in_rate, out_rate = round(model.price_per_million.input * 100), round(model.price_per_million.output * 100)
+        total = money.custom_line_paisa(line.input_tokens, line.output_tokens, in_rate, out_rate)
+        subtotal += total
+        lines.append({"model_id": model.id, "input_tokens": line.input_tokens, "output_tokens": line.output_tokens,
+                      "input_rate_paisa_per_1m": in_rate, "output_rate_paisa_per_1m": out_rate,
+                      "line_total_paisa": total})
+    grand_total = money.custom_order_total_paisa([line["line_total_paisa"] for line in lines])
+    net, tax = money.split_tax(grand_total, settings.tax_rate)
+    minimum = settings.min_custom_order_paisa
+    return {"lines": lines, "subtotal_paisa": subtotal, "total_paisa": grand_total, "net_paisa": net,
+            "tax_paisa": tax, "total": money.format_rupees(grand_total), "min_custom_order_paisa": minimum,
+            "below_minimum": minimum > 0 and grand_total < minimum}
+
+
+@router.post("/billing/orders", status_code=201)
+def place_order(body: PlaceOrder, request: Request, admin: OrgAdmin, db: DB, platform: PlatformDep) -> dict:
+    org = db.get(Organization, admin.organization_id)
+    lines = [line.model_dump() for line in body.lines] if body.lines else None
+    order = billing.place_order(db, platform.catalog, org, admin, _settings(db), order_type=body.type,
+                                payment_method=body.payment_method, package_id=body.package_id, lines=lines,
+                                request=request)
+    db.commit()
+    return order_view(db, order, detail=True)
+
+
+@router.get("/billing/orders")
+def list_orders(user: CurrentUser, db: DB) -> list[dict]:
+    rows = db.scalars(select(Order).where(Order.organization_id == user.organization_id)
+                      .order_by(Order.created_at.desc()))
+    return [order_view(db, o) for o in rows]
+
+
+@router.get("/billing/orders/{order_id}")
+def get_order(order_id: str, user: CurrentUser, db: DB) -> dict:
+    return order_view(db, _owned_order(db, user, order_id), detail=True)
+
+
+@router.post("/billing/orders/{order_id}/proof", status_code=201)
+def upload_proof(order_id: str, body: ProofUpload, request: Request, admin: OrgAdmin, db: DB) -> dict:
+    org = db.get(Organization, admin.organization_id)
+    order = _owned_order(db, admin, order_id)
+    billing.upload_proof(db, org, admin, order, _settings(db), method=body.method, amount_paisa=body.amount_paisa,
+                         reference=body.reference, bank=body.bank, files=body.files, note=body.note,
+                         payment_date=body.payment_date, wht_amount_paisa=body.wht_amount_paisa,
+                         wht_certificate_file=body.wht_certificate_file, request=request)
+    db.commit()
+    return order_view(db, order, detail=True)
+
+
+@router.post("/billing/orders/{order_id}/cancel")
+def cancel_order(order_id: str, request: Request, admin: OrgAdmin, db: DB) -> dict:
+    order = _owned_order(db, admin, order_id)
+    try:
+        billing.cancel_order(db, order, admin, request=request)
+    except order_status.InvalidTransition as exc:
+        db.commit()  # the refusal is audited
+        raise HTTPException(409, str(exc)) from exc
+    db.commit()
+    return order_view(db, order, detail=True)

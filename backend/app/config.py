@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     max_vector_databases_per_project: int = 3
     max_llm_endpoints_per_project: int = 5
     metering_interval_seconds: int = 60
+    # How often the billing housekeeping loop runs: lapse unpaid orders, escalate slow reviews, expire trials.
+    billing_jobs_interval_seconds: int = 300
 
     # Incoming webhook (Slack, Teams, Google Chat) told about new access requests. Empty: none.
     notify_webhook: str = ""

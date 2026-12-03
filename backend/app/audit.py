@@ -19,7 +19,9 @@ def client_ip(request: Request | None) -> str:
 
 
 def record(db: Session, request: Request | None, actor: User | None, action: str, target: str = "",
-           organization_id: str | None = None, actor_label: str | None = None, **detail: Any) -> None:
+           organization_id: str | None = None, actor_label: str | None = None,
+           actor_type: str = "user", entity: str = "", entity_id: str = "",
+           from_status: str = "", to_status: str = "", **detail: Any) -> None:
     db.add(AuditEvent(
         organization_id=organization_id or (actor.organization_id if actor else None),
         actor_id=actor.id if actor else None,
@@ -28,6 +30,11 @@ def record(db: Session, request: Request | None, actor: User | None, action: str
         target=target[:200],
         detail=detail,
         ip=client_ip(request),
+        actor_type=actor_type,
+        entity=entity,
+        entity_id=entity_id,
+        from_status=from_status,
+        to_status=to_status,
     ))
 
 

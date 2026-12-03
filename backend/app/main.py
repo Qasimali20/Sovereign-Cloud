@@ -9,7 +9,21 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import accounts, auth, catalog, chat, embeddings, notifications, operations, requests, resources
+from app.api import (
+    accounts,
+    admin_billing,
+    admin_payments,
+    auth,
+    billing,
+    catalog,
+    chat,
+    embeddings,
+    notifications,
+    operations,
+    requests,
+    resources,
+)
+from app.billing_jobs import run_billing_jobs
 from app.catalog import load_catalog
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
@@ -49,14 +63,16 @@ def create_app(
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        sampler = None
+        tasks: list[asyncio.Task] = []
         if run_metering:
-            sampler = asyncio.create_task(run_sampler(sessions, platform, settings.metering_interval_seconds))
+            tasks.append(asyncio.create_task(run_sampler(sessions, platform, settings.metering_interval_seconds)))
+            tasks.append(asyncio.create_task(
+                run_billing_jobs(sessions, settings.billing_jobs_interval_seconds)))
         yield
-        if sampler:
-            sampler.cancel()
+        for task in tasks:
+            task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
-                await sampler
+                await task
         await platform.backend.aclose()
         engine.dispose()
 
@@ -92,6 +108,7 @@ def create_app(
     def healthz() -> dict:
         return {"ok": True}
 
-    for module in (auth, accounts, catalog, resources, operations, chat, embeddings, requests, notifications):
+    for module in (auth, accounts, catalog, resources, operations, chat, embeddings, requests, notifications,
+                   billing, admin_payments, admin_billing):
         app.include_router(module.router, prefix="/v1")
     return app
