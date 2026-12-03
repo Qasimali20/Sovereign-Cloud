@@ -1,0 +1,22 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ name | tojson }}
+  namespace: {{ namespace | tojson }}
+  labels:
+    app.kubernetes.io/managed-by: tap
+spec:
+  instances: {{ instances | tojson }}
+  storage:
+    size: {{ (storage_gb ~ "Gi") | tojson }}
+  resources:
+    requests:
+      cpu: {{ vcpu | string | tojson }}
+      memory: {{ (memory_gb ~ "Gi") | tojson }}
+    limits:
+      cpu: {{ vcpu | string | tojson }}
+      memory: {{ (memory_gb ~ "Gi") | tojson }}
+  bootstrap:
+    initdb:
+      database: app
+      owner: app

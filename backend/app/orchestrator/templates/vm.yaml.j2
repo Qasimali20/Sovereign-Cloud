@@ -1,0 +1,38 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: {{ name | tojson }}
+  namespace: {{ namespace | tojson }}
+  labels:
+    app.kubernetes.io/managed-by: tap
+spec:
+  runStrategy: Always
+  template:
+    metadata:
+      labels:
+        tap.tmc/vm: {{ name | tojson }}
+    spec:
+      domain:
+        cpu:
+          cores: {{ vcpu | tojson }}
+        memory:
+          guest: {{ (memory_gb ~ "Gi") | tojson }}
+        devices:
+          disks:
+            - name: rootdisk
+              disk: {bus: virtio}
+            - name: cloudinit
+              disk: {bus: virtio}
+          interfaces:
+            - name: default
+              masquerade: {}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: rootdisk
+          containerDisk:
+            image: {{ image | tojson }}
+        - name: cloudinit
+          cloudInitNoCloud:
+            userData: {{ user_data | tojson }}

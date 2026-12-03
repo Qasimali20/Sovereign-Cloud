@@ -1,0 +1,13 @@
+# Count-based, so it caps a tenant's footprint without forcing resource requests onto operator pods.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tap-quota
+  namespace: {{ namespace | tojson }}
+  labels:
+    app.kubernetes.io/managed-by: tap
+spec:
+  hard:
+    pods: {{ pods | tojson }}
+    services: {{ services | tojson }}
+    persistentvolumeclaims: {{ pvcs | tojson }}

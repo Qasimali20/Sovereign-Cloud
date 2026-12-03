@@ -1,0 +1,17 @@
+# Selects whichever instance is primary, so clients always reach the writable node after a failover.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ (name ~ "-ext") | tojson }}
+  namespace: {{ namespace | tojson }}
+  labels:
+    app.kubernetes.io/managed-by: tap
+spec:
+  type: NodePort
+  selector:
+    cnpg.io/cluster: {{ name | tojson }}
+    cnpg.io/instanceRole: primary
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
