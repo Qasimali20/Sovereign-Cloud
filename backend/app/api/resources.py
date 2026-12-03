@@ -100,6 +100,7 @@ def register(kind: str, path: str, body_model: type[BaseModel], create) -> None:
     def create_(project: OwnedProject, body: body_model, db: DB, platform: PlatformDep, response: Response,  # type: ignore[valid-type]
                 request: Request, user: CurrentUser) -> dict:
         resource, operation = create(db, platform, project, body)
+        resource.created_by = user.id  # committed with the audit record below
         _audit(db, request, user, "create", resource, **{k: v for k, v in resource.spec.items()
                                                        if k in ("flavour", "plan", "model")})
         response.status_code = 202

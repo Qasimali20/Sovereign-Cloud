@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import notifications
 from app.catalog import Catalog
 from app.config import Settings
 from app.db import now
@@ -232,11 +233,14 @@ def refresh(db: Session, platform: Platform, resource: Resource, llm_healthy: bo
     if operation is not None:
         if state == "running":
             operation.status, operation.finished_at = "succeeded", now()
+            notifications.resource_finished(db, resource, succeeded=True)
         elif state == "error":
             operation.status, operation.error, operation.finished_at = "failed", detail[:500], now()
+            notifications.resource_finished(db, resource, succeeded=False, detail=detail)
         elif now() - operation.created_at > OPERATION_TIMEOUT:
             operation.status, operation.finished_at = "failed", now()
             operation.error = f"Still not running after {OPERATION_TIMEOUT // 60} minutes: {detail}"[:500]
+            notifications.resource_finished(db, resource, succeeded=False, detail=operation.error)
     db.commit()
     return resource
 

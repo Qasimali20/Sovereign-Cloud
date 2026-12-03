@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import audit
+from app import audit, notifications
 from app.db import now
 from app.deps import DB, CurrentUser, PlatformAdmin
 from app.models import AccessRequest, Organization
@@ -48,6 +48,8 @@ def create_request(body: NewRequest, request: Request, user: CurrentUser, db: DB
                          service=body.service, message=body.message.strip())
     db.add(item)
     audit.record(db, request, user, "access_request.create", body.service)
+    notifications.notify(db, notifications.platform_admin_ids(db), f"Access request: {body.service}",
+                         body=f"{user.organization.name} ({user.email}) asked for {body.service}.", link="/customers")
     db.commit()
     webhook = request.app.state.settings.notify_webhook
     if webhook:
@@ -80,5 +82,9 @@ def handle_request(request_id: str, request: Request, operator: PlatformAdmin, d
         raise HTTPException(404, "Request not found")
     item.status, item.handled_at = "handled", now()
     audit.record(db, request, operator, "access_request.handle", item.service, organization_id=item.organization_id)
+    if item.user_id:
+        notifications.notify(db, [item.user_id], f"Your request for {item.service} was handled",
+                             body="TMC has followed up on your access request.", link=f"/products/{item.service}",
+                             level="success")
     db.commit()
     return view(item)
