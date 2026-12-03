@@ -1,0 +1,61 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.db import Base
+from app.main import create_app
+from app.model_backend import FakeBackend
+from app.models import Organization, Project, User
+from app.orchestrator.fake import FakeOrchestrator
+from app.security import hash_password
+
+PASSWORD = "correct horse battery"
+SSH_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJ0dGVzdGtleWZvcnRhcHRlc3RzMDEyMzQ1Njc4OTAxMjM0 test@tap"
+
+
+@pytest.fixture
+def orchestrator() -> FakeOrchestrator:
+    return FakeOrchestrator(boot_seconds=0, address="10.0.0.5")
+
+
+@pytest.fixture
+def app(orchestrator):
+    settings = Settings(database_url="sqlite://", orchestrator="fake", model_backend="fake",
+                        public_base_url="https://tap.example.com", max_vms_per_project=2)
+    app = create_app(settings, orchestrator=orchestrator, backend=FakeBackend(), run_metering=False)
+    engine = app.state.sessions.kw["bind"]
+    Base.metadata.create_all(engine)
+    with app.state.sessions() as db:
+        for slug, name, email in (("tmc", "TMC", "admin@tmc.test"), ("globex", "Globex", "ops@globex.test")):
+            org = Organization(name=name, slug=slug)
+            db.add(org)
+            db.flush()
+            db.add(User(organization_id=org.id, email=email, name=name + " Admin",
+                        password_hash=hash_password(PASSWORD), role="admin"))
+            db.add(Project(organization_id=org.id, name=f"{slug}-prod", namespace=f"tap-{slug}-prod-abc123"))
+        db.commit()
+    return app
+
+
+@pytest.fixture
+def client(app):
+    with TestClient(app) as c:
+        yield c
+
+
+def login(client: TestClient, email: str) -> tuple[dict, str]:
+    r = client.post("/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert r.status_code == 200, r.text
+    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    project = client.get("/v1/projects", headers=headers).json()[0]["id"]
+    return headers, project
+
+
+@pytest.fixture
+def tmc(client):
+    return login(client, "admin@tmc.test")
+
+
+@pytest.fixture
+def globex(client):
+    return login(client, "ops@globex.test")
