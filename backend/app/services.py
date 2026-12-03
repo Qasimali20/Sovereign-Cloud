@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import notifications
+from app import kinds, notifications
 from app.catalog import Catalog
 from app.config import Settings
 from app.db import now
@@ -28,7 +28,6 @@ SSH_KEY = re.compile(
     r" [A-Za-z0-9+/=]{40,}( [^\n\r]{0,200})?$"
 )
 OPERATION_TIMEOUT = 15 * 60
-KINDS = ("vm", "database", "llm")
 
 
 @dataclass
@@ -60,10 +59,11 @@ def _check_quota_and_name(db: Session, platform: Platform, project: Project, kin
     cap = {
         "vm": platform.settings.max_vms_per_project,
         "database": platform.settings.max_databases_per_project,
+        "vectordb": platform.settings.max_vector_databases_per_project,
         "llm": platform.settings.max_llm_endpoints_per_project,
     }[kind]
     if db.scalar(live) >= cap:
-        noun = {"vm": "virtual machines", "database": "databases", "llm": "model endpoints"}[kind]
+        noun = kinds.PLURAL[kind]
         raise HTTPException(409, f"This project already has the maximum of {cap} {noun}.")
     if db.scalar(live.where(Resource.name == name)):
         raise HTTPException(409, f"A resource named {name} already exists in this project.")
@@ -73,7 +73,7 @@ def committed(db: Session) -> dict[str, float]:
     """What TAP has handed out across every tenant. vCPU and memory count only resources meant to run;
     storage counts every live disk, running or not."""
     totals = {"vcpu": 0.0, "memory_gb": 0.0, "storage_gb": 0.0}
-    live = db.scalars(select(Resource).where(Resource.kind.in_(("vm", "database")), Resource.deleted_at.is_(None)))
+    live = db.scalars(select(Resource).where(Resource.kind.in_(kinds.SUBSTRATE_KINDS), Resource.deleted_at.is_(None)))
     for r in live:
         n = r.spec.get("instances", 1)
         if r.spec.get("desired", "running") == "running":
@@ -144,28 +144,31 @@ def create_vm(db: Session, platform: Platform, project: Project, name: str, flav
         raise
 
 
-def create_database(db: Session, platform: Platform, project: Project, name: str,
-                    plan_id: str) -> tuple[Resource, Operation]:
+def create_database(db: Session, platform: Platform, project: Project, name: str, plan_id: str,
+                    kind: str = "database") -> tuple[Resource, Operation]:
+    """A managed PostgreSQL cluster; kind "vectordb" is the same with pgvector enabled and vector plans."""
     validate_name(name)
-    plan = platform.catalog.plan(plan_id)
+    plan = platform.catalog.plan(plan_id, kind)
     if plan is None:
-        raise HTTPException(400, f"Unknown database plan {plan_id!r}.")
-    _check_quota_and_name(db, platform, project, "database", name)
+        raise HTTPException(400, f"Unknown {kinds.LABEL[kind].lower()} plan {plan_id!r}.")
+    _check_quota_and_name(db, platform, project, kind, name)
     n = plan.instances
     _check_capacity(db, platform, plan.vcpu * n, plan.memory_gb * n, plan.storage_gb * n)
 
     k8s = k8s_name(name)
-    prices = platform.catalog.price_book["database"]
+    prices = platform.catalog.price_book.get(kind) or platform.catalog.price_book["database"]
+    extensions = kinds.EXTENSIONS[kind]
     spec = {
         "plan": plan.id, "vcpu": plan.vcpu, "memory_gb": plan.memory_gb, "storage_gb": plan.storage_gb,
-        "instances": plan.instances, "engine": "PostgreSQL", "prices": prices.model_dump(), "desired": "running",
+        "instances": plan.instances, "engine": "PostgreSQL + pgvector" if extensions else "PostgreSQL",
+        "extensions": list(extensions), "prices": prices.model_dump(), "desired": "running",
     }
     orch = platform.orchestrator
     orch.ensure_namespace(project.namespace)
     orch.create_database(project.namespace, k8s,
-                         DatabaseSpec(plan.vcpu, plan.memory_gb, plan.storage_gb, plan.instances))
+                         DatabaseSpec(plan.vcpu, plan.memory_gb, plan.storage_gb, plan.instances, extensions))
     try:
-        return _record(db, project, "database", name, k8s, spec)
+        return _record(db, project, kind, name, k8s, spec)
     except Exception:
         orch.delete_database(project.namespace, k8s)
         raise
@@ -193,7 +196,7 @@ def _substrate_status(platform: Platform, resource: Resource, llm_healthy: bool 
     orch = platform.orchestrator
     if resource.kind == "vm":
         return orch.vm_status(resource.namespace, resource.k8s_name)
-    if resource.kind == "database":
+    if resource.kind in kinds.DATABASE_KINDS:
         return orch.database_status(resource.namespace, resource.k8s_name)
     if resource.spec.get("desired") == "stopped":
         return Status("stopped")
@@ -250,12 +253,12 @@ def set_running(db: Session, platform: Platform, resource: Resource, running: bo
     orch = platform.orchestrator
     ns, name = resource.namespace, resource.k8s_name
     already_running = resource.spec.get("desired", "running") == "running"
-    if running and not already_running and resource.kind in ("vm", "database"):
+    if running and not already_running and resource.kind in kinds.SUBSTRATE_KINDS:
         n = resource.spec.get("instances", 1)
         _check_capacity(db, platform, resource.spec["vcpu"] * n, resource.spec["memory_gb"] * n, 0)
     if resource.kind == "vm":
         (orch.start_vm if running else orch.stop_vm)(ns, name)
-    elif resource.kind == "database":
+    elif resource.kind in kinds.DATABASE_KINDS:
         (orch.start_database if running else orch.stop_database)(ns, name)
     resource.spec = {**resource.spec, "desired": "running" if running else "stopped"}
     resource.status = "provisioning" if running else ("stopped" if resource.kind == "llm" else "stopping")
@@ -267,7 +270,7 @@ def delete(db: Session, platform: Platform, resource: Resource) -> None:
     orch = platform.orchestrator
     if resource.kind == "vm":
         orch.delete_vm(resource.namespace, resource.k8s_name)
-    elif resource.kind == "database":
+    elif resource.kind in kinds.DATABASE_KINDS:
         orch.delete_database(resource.namespace, resource.k8s_name)
     resource.deleted_at = now()
     resource.status = "deleted"

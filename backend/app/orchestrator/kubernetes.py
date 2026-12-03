@@ -231,7 +231,8 @@ class KubernetesOrchestrator:
     # Databases
     def create_database(self, namespace: str, name: str, spec: DatabaseSpec) -> None:
         cluster = self._render("database.yaml.j2", namespace=namespace, name=name, instances=spec.instances,
-                               vcpu=spec.vcpu, memory_gb=spec.memory_gb, storage_gb=spec.storage_gb)
+                               vcpu=spec.vcpu, memory_gb=spec.memory_gb, storage_gb=spec.storage_gb,
+                               extensions=list(spec.extensions))
         service = self._render("database-service.yaml.j2", namespace=namespace, name=name)
         self._create_custom(CNPG, namespace, cluster, "Creating the database cluster")
         self._create_core(self.core.create_namespaced_service, namespace, service, "Creating the database service")

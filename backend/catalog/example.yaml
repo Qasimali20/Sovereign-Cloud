@@ -14,10 +14,17 @@ database_plans:   # every plan runs three instances (one primary, two replicas)
   - {id: dev,      name: dev,      vcpu: 1, memory_gb: 2, storage_gb: 10, instances: 3}
   - {id: standard, name: standard, vcpu: 2, memory_gb: 4, storage_gb: 20, instances: 3}
 
+# Vector databases: PostgreSQL with pgvector, three instances. More memory per vCPU than plain plans, because
+# HNSW indexes are fastest when they fit in memory.
+vector_plans:
+  - {id: vector-dev,      name: vector-dev,      vcpu: 1, memory_gb: 4, storage_gb: 20, instances: 3}
+  - {id: vector-standard, name: vector-standard, vcpu: 2, memory_gb: 8, storage_gb: 50, instances: 3}
+
 # Unit prices for metered compute. Rated per resource type, so a database vCPU can cost more than a VM's.
 price_book:
   vm:       {vcpu_hour: 5.60, memory_gb_hour: 1.40, storage_gb_hour: 0.056}
   database: {vcpu_hour: 8.40, memory_gb_hour: 1.68, storage_gb_hour: 0.056}
+  vectordb: {vcpu_hour: 8.40, memory_gb_hour: 1.68, storage_gb_hour: 0.056}
 
 # Fixed monthly platform charges (network, security, core compute) shown on the bill above metered usage.
 # None on the development fleet: the bill shows only what tenants actually use. Production sets real ones.

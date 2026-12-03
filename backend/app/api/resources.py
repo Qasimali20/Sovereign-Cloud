@@ -142,5 +142,7 @@ register("vm", "vms", CreateVM,
          lambda db, p, project, b: services.create_vm(db, p, project, b.name, b.flavour, b.ssh_public_key))
 register("database", "databases", CreateDatabase,
          lambda db, p, project, b: services.create_database(db, p, project, b.name, b.plan))
+register("vectordb", "vector-databases", CreateDatabase,
+         lambda db, p, project, b: services.create_database(db, p, project, b.name, b.plan, kind="vectordb"))
 register("llm", "llm", CreateLLM,
          lambda db, p, project, b: services.create_llm(db, p, project, b.name, b.model))

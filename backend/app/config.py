@@ -44,6 +44,7 @@ class Settings(BaseSettings):
 
     max_vms_per_project: int = 5
     max_databases_per_project: int = 3
+    max_vector_databases_per_project: int = 3
     max_llm_endpoints_per_project: int = 5
     metering_interval_seconds: int = 60
 

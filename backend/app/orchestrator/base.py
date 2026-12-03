@@ -24,12 +24,20 @@ class VMSpec:
     image_source: str  # namespace/name of the golden image the root disk is cloned from
 
 
+ALLOWED_EXTENSIONS = frozenset({"vector"})
+
+
 @dataclass(frozen=True)
 class DatabaseSpec:
     vcpu: int
     memory_gb: int
     storage_gb: int
     instances: int
+    extensions: tuple[str, ...] = ()  # created in the application database at bootstrap
+
+    def __post_init__(self) -> None:
+        if not set(self.extensions) <= ALLOWED_EXTENSIONS:
+            raise ValueError(f"extensions not allowed: {sorted(set(self.extensions) - ALLOWED_EXTENSIONS)}")
 
 
 @dataclass(frozen=True)

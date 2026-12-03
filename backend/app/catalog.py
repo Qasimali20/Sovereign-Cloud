@@ -88,6 +88,7 @@ class Catalog(BaseModel):
     region: Region
     flavours: list[Flavour]
     database_plans: list[DatabasePlan]
+    vector_plans: list[DatabasePlan] = []  # PostgreSQL with pgvector; sized for in-memory vector indexes
     price_book: dict[str, UnitPrices]
     platform_charges: list[PlatformCharge] = []
     models: list[Model]
@@ -95,8 +96,9 @@ class Catalog(BaseModel):
     def flavour(self, flavour_id: str) -> Flavour | None:
         return next((f for f in self.flavours if f.id == flavour_id), None)
 
-    def plan(self, plan_id: str) -> DatabasePlan | None:
-        return next((p for p in self.database_plans if p.id == plan_id), None)
+    def plan(self, plan_id: str, kind: str = "database") -> DatabasePlan | None:
+        plans = self.vector_plans if kind == "vectordb" else self.database_plans
+        return next((p for p in plans if p.id == plan_id), None)
 
     def model(self, model_id: str) -> Model | None:
         return next((m for m in self.models if m.id == model_id), None)
@@ -106,6 +108,7 @@ class Catalog(BaseModel):
             "region": self.region.model_dump(),
             "flavours": [f.model_dump() for f in self.flavours],
             "database_plans": [p.model_dump() for p in self.database_plans],
+            "vector_plans": [p.model_dump() for p in self.vector_plans],
             "models": [m.public() for m in self.models],
             "price_book": {k: v.model_dump() for k, v in self.price_book.items()},
             "hours_per_month": HOURS_PER_MONTH,

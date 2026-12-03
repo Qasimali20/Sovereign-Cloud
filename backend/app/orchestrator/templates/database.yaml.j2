@@ -20,3 +20,9 @@ spec:
     initdb:
       database: app
       owner: app
+{%- if extensions %}
+      postInitApplicationSQL:
+{%- for extension in extensions %}
+        - {{ ("CREATE EXTENSION IF NOT EXISTS " ~ extension) | tojson }}
+{%- endfor %}
+{%- endif %}
