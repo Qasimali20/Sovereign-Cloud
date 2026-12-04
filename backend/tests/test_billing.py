@@ -3,7 +3,7 @@ and transition rules from the spec."""
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -204,3 +204,16 @@ def test_trial_is_per_person_on_public_domains_but_per_company_otherwise() -> No
     # Phone also dedups an individual across addresses.
     assert activate("ph1", "z@acme2.com", phone="+92300") == settings.trial_amount_paisa
     assert activate("ph2", "other@acme3.com", phone="+92300") == 0
+
+
+def test_seed_default_packages_is_idempotent_and_skips_when_present() -> None:
+    db = _session()
+    assert db.scalar(select(func.count()).select_from(Package)) == 0
+    added = app_settings.seed_default_packages(db)
+    assert added == len(app_settings.DEFAULT_PACKAGES) >= 1
+    names = db.scalars(select(Package.name).order_by(Package.sort_order)).all()
+    assert names[0] == "Starter" and all(p.is_active for p in db.scalars(select(Package)))
+
+    # Running again adds nothing; a catalogue that already has a package is left untouched.
+    assert app_settings.seed_default_packages(db) == 0
+    assert db.scalar(select(func.count()).select_from(Package)) == len(app_settings.DEFAULT_PACKAGES)

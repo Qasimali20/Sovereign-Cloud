@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app import app_settings
 from app.api import (
     accounts,
     admin_billing,
@@ -66,6 +67,11 @@ def create_app(
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if settings.seed_standard_packages:
+            with sessions() as db:
+                added = app_settings.seed_default_packages(db)
+                if added:
+                    log.info("seeded %d default standard packages", added)
         tasks: list[asyncio.Task] = []
         if run_metering:
             tasks.append(asyncio.create_task(run_sampler(sessions, platform, settings.metering_interval_seconds)))
