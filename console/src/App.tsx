@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { tokenStore } from "./api/client";
 import { useMe } from "./api/hooks";
@@ -6,6 +6,7 @@ import { ConsoleLayout } from "./components/ConsoleLayout";
 import { ForcedPasswordChange } from "./components/Password";
 import { Loading, PageHeader } from "./components/ui";
 import { Account } from "./pages/Account";
+import { Landing } from "./pages/Landing";
 import { Billing } from "./pages/Billing";
 import { BillingSettings } from "./pages/BillingSettings";
 import { Customers } from "./pages/Customers";
@@ -41,7 +42,12 @@ function SignedIn() {
 }
 
 function Console() {
-  if (!tokenStore.get()) return <Navigate to="/login" replace />;
+  const location = useLocation();
+  if (!tokenStore.get()) {
+    // The homepage is public — anonymous visitors see the marketing landing page; every other console
+    // route sends them to sign in.
+    return location.pathname === "/" ? <Landing /> : <Navigate to="/login" replace />;
+  }
   return <SignedIn />;
 }
 

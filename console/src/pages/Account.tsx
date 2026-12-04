@@ -24,7 +24,7 @@ import {
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 
-import { ApiError, downloadFile } from "../api/client";
+import { ApiError, downloadFile, planStore } from "../api/client";
 import {
   type CustomLineInput,
   type CustomQuote,
@@ -348,17 +348,29 @@ function PackageCard({
   method,
   onBuy,
   busy,
+  highlighted,
 }: {
   pkg: Package;
   method: PaymentMethod;
   onBuy: () => void;
   busy: boolean;
+  highlighted?: boolean;
 }) {
   const bonus = pkg.bonus_credit_paisa > 0;
   return (
-    <Card sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+    <Card
+      sx={{
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        ...(highlighted ? { borderColor: brand.green, borderWidth: 2, boxShadow: `0 0 0 1px ${brand.green}` } : {}),
+      }}
+    >
       <CardContent sx={{ p: 2.5, flex: 1 }}>
-        <Typography variant="h6">{pkg.name}</Typography>
+        <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
+          <Typography variant="h6">{pkg.name}</Typography>
+          {highlighted && <Chip size="small" label="From pricing" sx={{ bgcolor: brand.greenSoft, color: brand.okText }} />}
+        </Stack>
         <Typography sx={{ fontSize: 28, fontWeight: 700, mt: 1 }}>{pkg.price}</Typography>
         <Typography variant="body2" color="text.secondary">
           {pkg.credit} credit{bonus ? " (bonus included)" : ""}
@@ -484,6 +496,11 @@ function CustomCalculator({ method, onBuy, busy }: { method: PaymentMethod; onBu
 function AddCredit({ packages }: { packages: Package[] }) {
   const place = usePlaceOrder();
   const [method, setMethod] = useState<PaymentMethod>("bank_transfer");
+  // A package chosen on the public pricing page (via /signup?plan=) is highlighted here, then forgotten.
+  const [plan] = useState(() => planStore.get());
+  useEffect(() => {
+    if (plan) planStore.clear();
+  }, [plan]);
 
   return (
     <>
@@ -518,6 +535,7 @@ function AddCredit({ packages }: { packages: Package[] }) {
                   pkg={pkg}
                   method={method}
                   busy={place.isPending}
+                  highlighted={pkg.id === plan}
                   onBuy={() => place.mutate({ type: "standard", payment_method: method, package_id: pkg.id })}
                 />
               </Grid>

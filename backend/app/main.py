@@ -20,6 +20,7 @@ from app.api import (
     embeddings,
     notifications,
     operations,
+    public,
     requests,
     resources,
     signup,
@@ -110,7 +111,7 @@ def create_app(
     def healthz() -> dict:
         return {"ok": True}
 
-    for module in (auth, signup, accounts, catalog, resources, operations, chat, embeddings, requests,
+    for module in (auth, signup, public, accounts, catalog, resources, operations, chat, embeddings, requests,
                    notifications, billing, admin_payments, admin_billing):
         app.include_router(module.router, prefix="/v1")
     return app
