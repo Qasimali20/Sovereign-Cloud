@@ -394,9 +394,12 @@ function ProofForm({ order }: { order: Order }) {
   const uploadFiles = useUploadProofFiles(order.id);
   const [form, setForm] = useState({ reference: "", bank: "", amount: String(order.total_paisa / 100), note: "" });
   const [files, setFiles] = useState<StoredFile[]>([]);
+  const [wht, setWht] = useState("");
+  const [whtFile, setWhtFile] = useState<StoredFile | null>(null);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
   const amountPaisa = Math.round(Number(form.amount) * 100);
+  const whtPaisa = Math.round(Number(wht) * 100) || 0;
   const ready = form.reference.trim() && amountPaisa > 0;
   const slowSubmit = useSlowPending(upload.isPending);
 
@@ -405,6 +408,13 @@ function ProofForm({ order }: { order: Order }) {
     e.target.value = ""; // let the same file be re-selected after a removal
     if (picked.length === 0) return;
     uploadFiles.mutate(picked, { onSuccess: (r) => setFiles((f) => [...f, ...r.files].slice(0, 10)) });
+  };
+
+  const onPickCert = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const first = e.target.files?.[0];
+    e.target.value = "";
+    if (!first) return;
+    uploadFiles.mutate([first], { onSuccess: (r) => setWhtFile(r.files[0] ?? null) });
   };
 
   return (
@@ -457,6 +467,42 @@ function ProofForm({ order }: { order: Order }) {
         )}
       </Box>
 
+      <Box sx={{ mt: 2, p: 2, borderRadius: 1.5, bgcolor: brand.muted }}>
+        <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
+          Withholding tax (optional)
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
+          If you deducted withholding tax, enter the amount and attach the certificate. We credit the full
+          order once the certificate covers the difference.
+        </Typography>
+        <Grid container spacing={2} sx={{ alignItems: "center" }}>
+          <Grid size={{ xs: 12, sm: 5 }}>
+            <TextField
+              fullWidth
+              size="small"
+              label="WHT amount (Rs)"
+              type="number"
+              value={wht}
+              onChange={(e) => setWht(e.target.value)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 7 }}>
+            <Button component="label" variant="outlined" size="small" disabled={uploadFiles.isPending}>
+              {whtFile ? "Replace certificate" : "Attach WHT certificate"}
+              <input hidden type="file" accept="image/jpeg,image/png,application/pdf" onChange={onPickCert} />
+            </Button>
+            {whtFile && (
+              <Chip
+                label={whtFile.filename}
+                onDelete={() => setWhtFile(null)}
+                size="small"
+                sx={{ ml: 1 }}
+              />
+            )}
+          </Grid>
+        </Grid>
+      </Box>
+
       <Button
         variant="contained"
         sx={{ mt: 2 }}
@@ -469,6 +515,8 @@ function ProofForm({ order }: { order: Order }) {
             bank: form.bank.trim(),
             note: form.note.trim(),
             files: files.map((f) => f.key),
+            wht_amount_paisa: whtPaisa,
+            wht_certificate_file: whtFile?.key ?? "",
           })
         }
       >
