@@ -36,7 +36,8 @@ def app(orchestrator, tmp_path):
             db.add(org)
             db.flush()
             db.add(User(organization_id=org.id, email=email, name=name + " Admin", email_verified=True,
-                        password_hash=hash_password(PASSWORD), role="admin", is_platform_admin=slug == "tmc"))
+                        password_hash=hash_password(PASSWORD), role="admin", is_platform_admin=slug == "tmc",
+                        is_payment_reviewer=slug == "tmc"))  # TMC admin is also on the finance team in tests
             db.add(Project(organization_id=org.id, name=f"{slug}-prod", namespace=f"tap-{slug}-prod-abc123"))
         db.commit()
     return app

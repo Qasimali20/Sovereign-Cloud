@@ -14,6 +14,7 @@ import {
   MenuItem,
   Select,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -118,7 +119,10 @@ function Users() {
   const [resetting, setResetting] = useState<OrgUser | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const reset = actions.resetPassword;
-  const error = actions.setRole.error ?? actions.remove.error;
+  const error = actions.setRole.error ?? actions.remove.error ?? actions.setFinance.error;
+  // Only TMC platform admins can assign the finance team (payment-verification queue), and the control is
+  // only meaningful within the TMC organisation. Hidden for ordinary customer organisations.
+  const showFinance = Boolean(me?.is_platform_admin);
 
   return (
     <Panel
@@ -144,6 +148,7 @@ function Users() {
               <TableCell>Username</TableCell>
               <TableCell>Name</TableCell>
               <TableCell>Role</TableCell>
+              {showFinance && <TableCell align="center">Finance</TableCell>}
               <TableCell>Added</TableCell>
               <TableCell align="right">Actions</TableCell>
             </TableRow>
@@ -169,6 +174,17 @@ function Users() {
                       <MenuItem value="admin">Admin</MenuItem>
                     </Select>
                   </TableCell>
+                  {showFinance && (
+                    <TableCell align="center">
+                      <Switch
+                        size="small"
+                        checked={u.is_finance}
+                        disabled={actions.setFinance.isPending}
+                        inputProps={{ "aria-label": `Finance team: ${u.email}` }}
+                        onChange={(e) => actions.setFinance.mutate({ id: u.id, is_finance: e.target.checked })}
+                      />
+                    </TableCell>
+                  )}
                   <TableCell>{formatDate(u.created_at)}</TableCell>
                   <TableCell align="right">
                     <Tooltip title="Reset password">

@@ -124,7 +124,7 @@ function Navigation() {
         <NavItem label="Account & credit" icon={AccountBalanceWalletOutlined} to="/account" />
         <NavItem label="Billing" icon={ReceiptLongOutlined} to="/billing" />
         {me?.role === "admin" && <NavItem label="Organisation" icon={GroupsOutlined} to="/organisation" />}
-        {(me?.is_platform_admin || me?.is_payment_reviewer) && <PaymentsNavItem />}
+        {me?.is_payment_reviewer && <PaymentsNavItem />}
         {me?.is_platform_admin && <NavItem label="Orders" icon={ListAltOutlined} to="/orders" />}
         {me?.is_platform_admin && <NavItem label="Billing settings" icon={TuneOutlined} to="/billing-settings" />}
         {me?.is_platform_admin && <CustomersNavItem />}

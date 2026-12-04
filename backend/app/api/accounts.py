@@ -114,7 +114,7 @@ def _admins(db: Session, org_id: str) -> int:
 def list_users(admin: OrgAdmin, db: DB) -> list[dict]:
     rows = db.scalars(select(User).where(User.organization_id == admin.organization_id).order_by(User.created_at))
     return [{"id": u.id, "email": u.email, "name": u.name, "role": u.role, "created_at": u.created_at,
-             "must_change_password": u.must_change_password} for u in rows]
+             "must_change_password": u.must_change_password, "is_finance": u.is_payment_reviewer} for u in rows]
 
 
 @router.post("/org/users", status_code=201)
@@ -135,6 +135,23 @@ def change_role(user_id: str, body: RoleChange, request: Request, admin: OrgAdmi
     audit.record(db, request, admin, "user.change_role", user.email, previous=previous, role=user.role)
     db.commit()
     return {"id": user.id, "role": user.role}
+
+
+class FinanceFlag(BaseModel):
+    is_finance: bool
+
+
+@router.patch("/org/users/{user_id}/finance")
+def set_finance(user_id: str, body: FinanceFlag, request: Request, operator: PlatformAdmin, db: DB) -> dict:
+    """Add or remove a user from the TMC finance team (the payment-verification queue). Platform-admin only,
+    and only for users in the operator's own (TMC) organisation — finance reviewers are TMC staff."""
+    user = db.get(User, user_id)
+    if user is None or user.organization_id != operator.organization_id:
+        raise HTTPException(404, "User not found")
+    user.is_payment_reviewer = body.is_finance
+    audit.record(db, request, operator, "user.set_finance", user.email, is_finance=body.is_finance)
+    db.commit()
+    return {"id": user.id, "is_finance": user.is_payment_reviewer}
 
 
 @router.post("/org/users/{user_id}/reset-password")

@@ -50,6 +50,11 @@ export function useUserActions() {
       mutationFn: ({ id, role }: { id: string; role: string }) => api<unknown>("PATCH", `/org/users/${id}`, { role }),
       onSuccess: refresh,
     }),
+    setFinance: useMutation({
+      mutationFn: ({ id, is_finance }: { id: string; is_finance: boolean }) =>
+        api<unknown>("PATCH", `/org/users/${id}/finance`, { is_finance }),
+      onSuccess: refresh,
+    }),
     resetPassword: useMutation({
       mutationFn: (id: string) =>
         api<{ id: string; temporary_password: string }>("POST", `/org/users/${id}/reset-password`),
