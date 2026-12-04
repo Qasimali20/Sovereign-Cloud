@@ -17,11 +17,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from app import app_settings, audit, ledger, notifications, order_status
 from app.billing import _latest_proof, _notify_org, _reviewer_ids
 from app.db import now
-from app.models import AuditEvent, Order, Organization, TrialGrant
+from app.models import AuditEvent, Order, Organization, TrialGrant, User
 
 log = logging.getLogger("tap.billing")
 
 ESCALATED = "order.escalated"
+
+# Low-balance alert copy, by level. "low" is the customer's threshold, "critical" 20% of it, "empty" zero.
+BALANCE_ALERTS = {
+    "low": ("Your balance is running low", "Add credit to avoid any interruption to your service.", "warning"),
+    "critical": ("Your balance is very low", "Top up now to keep your service running.", "warning"),
+    "empty": ("Your balance has run out", "Service is paused until you add credit.", "error"),
+}
 
 
 def lapse_unpaid_orders(db: Session) -> int:
@@ -83,6 +90,34 @@ def expire_trials(db: Session) -> int:
     return count
 
 
+def _org_admin_ids(db: Session, org_id: str) -> list[str]:
+    return list(db.scalars(select(User.id).where(User.organization_id == org_id, User.role == "admin")))
+
+
+def low_balance_alerts(db: Session) -> int:
+    """Notify a customer's admins once each time the balance crosses to a more severe low-balance level
+    (threshold, then 20% of it, then zero). The level is stored on the organisation, so a steady low balance
+    is not re-alerted, and a top-up that recovers the balance re-arms the next dip."""
+    count = 0
+    orgs = db.scalars(select(Organization).where(Organization.customer_id.is_not(None)))
+    for org in orgs:
+        if not ledger.ever_credited(db, org):
+            continue  # never funded: a zero balance is not "run out"
+        level = ledger.alert_level(ledger.balance_paisa(db, org), org.low_balance_threshold_paisa)
+        current = ledger.ALERT_ORDER.index(level)
+        stored = org.balance_alert_level if org.balance_alert_level in ledger.ALERT_ORDER else "ok"
+        previous = ledger.ALERT_ORDER.index(stored)
+        if current > previous:
+            title, body, severity = BALANCE_ALERTS[level]
+            notifications.notify(db, _org_admin_ids(db, org.id), title, body=body, link="/account",
+                                 level=severity)
+            org.balance_alert_level = level
+            count += 1
+        elif current < previous:
+            org.balance_alert_level = level  # recovered: reset silently so the next dip alerts again
+    return count
+
+
 def sweep(db: Session) -> dict[str, int]:
     """Run every job once in one transaction. Returns how many rows each job touched."""
     settings = app_settings.get_settings_row(db)
@@ -90,6 +125,7 @@ def sweep(db: Session) -> dict[str, int]:
         "lapsed": lapse_unpaid_orders(db),
         "escalated": escalate_slow_reviews(db, settings),
         "trials_expired": expire_trials(db),
+        "balance_alerts": low_balance_alerts(db),
     }
     db.commit()
     return result

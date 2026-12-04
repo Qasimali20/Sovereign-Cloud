@@ -80,6 +80,60 @@ def grant_trial(db: Session, org: Organization, settings: AppSettings, *, email_
     return add_entry(db, org, TRIAL, settings.trial_amount_paisa, expires_at=expires_at)
 
 
+def trial_remaining_paisa(db: Session, org: Organization) -> int:
+    """Unspent trial credit (granted minus spend, never below zero). Trial is spent before paid credit."""
+    granted = _sum(db, org.id, TRIAL) + _sum(db, org.id, TRIAL_EXPIRY)  # expiry rows are negative
+    spent = -_sum(db, org.id, *SPEND_TYPES)
+    return max(0, granted - spent)
+
+
+def ever_credited(db: Session, org: Organization) -> bool:
+    """Whether the organisation has ever received credit (a top-up or a trial). A balance of zero only means
+    "run out" for these; a brand-new account that was never funded is simply not using the service yet."""
+    return (_sum(db, org.id, TOPUP) + _sum(db, org.id, TRIAL)) > 0
+
+
+def spend_since_paisa(db: Session, org_id: str, since: float) -> int:
+    """Total spend (as a positive number) since a moment, for the burn-rate estimate."""
+    stmt = select(func.coalesce(func.sum(-LedgerEntry.amount_paisa), 0)).where(
+        LedgerEntry.organization_id == org_id, LedgerEntry.type == USAGE, LedgerEntry.created_at >= since)
+    return int(db.scalar(stmt) or 0)
+
+
+def _spend_grouped(db: Session, org_id: str, column):
+    """Usage grouped by a column (model or API key): (key, spend_paisa, tokens_in, tokens_out)."""
+    stmt = (select(column, func.coalesce(func.sum(-LedgerEntry.amount_paisa), 0),
+                   func.coalesce(func.sum(LedgerEntry.tokens_in), 0),
+                   func.coalesce(func.sum(LedgerEntry.tokens_out), 0))
+            .where(LedgerEntry.organization_id == org_id, LedgerEntry.type == USAGE)
+            .group_by(column).order_by(func.sum(-LedgerEntry.amount_paisa).desc()))
+    return [(k, int(s), int(ti), int(to)) for k, s, ti, to in db.execute(stmt).all()]
+
+
+def spend_by_model(db: Session, org_id: str):
+    return _spend_grouped(db, org_id, LedgerEntry.model_id)
+
+
+def spend_by_api_key(db: Session, org_id: str):
+    return _spend_grouped(db, org_id, LedgerEntry.api_key_id)
+
+
+# Low-balance alert levels, most severe last. The customer sets a threshold; 20% of it is the "critical"
+# second warning, and zero is the hard stop (where usage also returns HTTP 402).
+ALERT_ORDER = ("ok", "low", "critical", "empty")
+
+
+def alert_level(balance_paisa: int, threshold_paisa: int) -> str:
+    if balance_paisa <= 0:
+        return "empty"
+    if threshold_paisa > 0:
+        if balance_paisa <= threshold_paisa // 5:
+            return "critical"
+        if balance_paisa <= threshold_paisa:
+            return "low"
+    return "ok"
+
+
 def expire_trial(db: Session, org: Organization) -> LedgerEntry | None:
     """Remove whatever trial credit is unspent. Trial is spent before paid credit, so the leftover is
     trial_granted minus total spend (never below zero). Idempotent: a second call does nothing."""

@@ -46,6 +46,11 @@ class Organization(Base):
     po_required: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Cached balance in paisa (the truth is the sum of ledger_entries; this is kept in step for speed).
     balance_cache_paisa: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Customer-set low-balance alert threshold in paisa (0 = off). Alerts fire at this amount, at 20% of it,
+    # and at zero. balance_alert_level records the most severe level already notified ("" | low | critical |
+    # empty), reset when the balance recovers, so each crossing notifies once.
+    low_balance_threshold_paisa: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    balance_alert_level: Mapped[str] = mapped_column(String(16), default="", server_default="")
 
 
 class User(Base):

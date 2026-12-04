@@ -148,10 +148,59 @@ export interface StoredFile {
 
 export const billingKeys = {
   summary: ["billing", "summary"] as const,
+  usage: ["billing", "usage"] as const,
   packages: ["billing", "packages"] as const,
   orders: ["billing", "orders"] as const,
   order: (id: string) => ["billing", "order", id] as const,
 };
+
+export type AlertLevel = "ok" | "low" | "critical" | "empty";
+
+export interface UsageLine {
+  model_id?: string;
+  api_key_id?: string;
+  name: string;
+  spend_paisa: number;
+  spend: string;
+  tokens_in: number;
+  tokens_out: number;
+}
+
+export interface PrepaidUsage {
+  balance_paisa: number;
+  balance: string;
+  trial_remaining_paisa: number;
+  trial_remaining: string;
+  threshold_paisa: number;
+  threshold: string;
+  alert_level: AlertLevel;
+  daily_burn_paisa: number;
+  daily_burn: string;
+  days_left: number | null;
+  window_days: number;
+  by_model: UsageLine[];
+  by_key: UsageLine[];
+}
+
+export function useBalanceUsage() {
+  return useQuery({
+    queryKey: billingKeys.usage,
+    queryFn: () => api<PrepaidUsage>("GET", "/billing/usage"),
+    staleTime: 30_000,
+  });
+}
+
+export function useSetAlertThreshold() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (threshold_paisa: number) =>
+      api<PrepaidUsage>("PUT", "/billing/alert-threshold", { threshold_paisa }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: billingKeys.usage });
+      queryClient.invalidateQueries({ queryKey: billingKeys.summary });
+    },
+  });
+}
 
 export function useBillingSummary() {
   return useQuery({
