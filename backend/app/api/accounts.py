@@ -51,12 +51,15 @@ def _login_taken(db: Session, login: str) -> bool:
     return db.scalar(select(func.count()).select_from(User).where(func.lower(User.email) == login)) > 0
 
 
-def _new_user(db: Session, org: Organization, login: str, name: str, role: str) -> tuple[User, str]:
+def _new_user(db: Session, org: Organization, login: str, name: str, role: str,
+              allocation_paisa: int | None = None) -> tuple[User, str]:
     if _login_taken(db, login):
         raise HTTPException(409, f"{login} is already in use.")
     password = temporary_password()
+    # An allocation (spend budget) only applies to members; admins/owners are never capped.
+    allocation = allocation_paisa if role == "member" else None
     user = User(organization_id=org.id, email=login, name=name.strip(), role=role,
-                password_hash=hash_password(password), must_change_password=True)
+                password_hash=hash_password(password), must_change_password=True, allocation_paisa=allocation)
     db.add(user)
     return user, password
 
@@ -92,10 +95,16 @@ class NewUser(BaseModel):
     email: str = Field(max_length=254, description="email address or username")
     name: str = Field(min_length=1, max_length=120)
     role: str = Field("member", pattern="^(admin|member)$")
+    # Optional spend allocation for a member, in paisa. None = no cap (full organisation balance).
+    allocation_paisa: int | None = Field(default=None, ge=0, le=10_000_000_000)
 
 
 class RoleChange(BaseModel):
     role: str = Field(pattern="^(admin|member)$")
+
+
+class Allocation(BaseModel):
+    allocation_paisa: int | None = Field(default=None, ge=0, le=10_000_000_000)
 
 
 def _org_user(db: Session, admin: User, user_id: str) -> User:
@@ -114,16 +123,19 @@ def _admins(db: Session, org_id: str) -> int:
 def list_users(admin: OrgAdmin, db: DB) -> list[dict]:
     rows = db.scalars(select(User).where(User.organization_id == admin.organization_id).order_by(User.created_at))
     return [{"id": u.id, "email": u.email, "name": u.name, "role": u.role, "created_at": u.created_at,
-             "must_change_password": u.must_change_password, "is_finance": u.is_payment_reviewer} for u in rows]
+             "must_change_password": u.must_change_password, "is_finance": u.is_payment_reviewer,
+             "allocation_paisa": u.allocation_paisa} for u in rows]
 
 
 @router.post("/org/users", status_code=201)
 def create_user(body: NewUser, request: Request, admin: OrgAdmin, db: DB) -> dict:
-    user, password = _new_user(db, admin.organization, validate_login(body.email), body.name, body.role)
-    audit.record(db, request, admin, "user.create", user.email, role=user.role)
+    user, password = _new_user(db, admin.organization, validate_login(body.email), body.name, body.role,
+                               body.allocation_paisa)
+    audit.record(db, request, admin, "user.create", user.email, role=user.role,
+                 allocation_paisa=user.allocation_paisa)
     db.commit()
     return {"id": user.id, "email": user.email, "name": user.name, "role": user.role,
-            "temporary_password": password}
+            "allocation_paisa": user.allocation_paisa, "temporary_password": password}
 
 
 @router.patch("/org/users/{user_id}")
@@ -132,9 +144,24 @@ def change_role(user_id: str, body: RoleChange, request: Request, admin: OrgAdmi
     if user.role == "admin" and body.role != "admin" and _admins(db, admin.organization_id) == 1:
         raise HTTPException(409, "An organisation needs at least one admin.")
     previous, user.role = user.role, body.role
+    # An admin is never capped; promoting a member to admin clears any allocation they had.
+    if user.role == "admin":
+        user.allocation_paisa = None
     audit.record(db, request, admin, "user.change_role", user.email, previous=previous, role=user.role)
     db.commit()
-    return {"id": user.id, "role": user.role}
+    return {"id": user.id, "role": user.role, "allocation_paisa": user.allocation_paisa}
+
+
+@router.patch("/org/users/{user_id}/allocation")
+def set_allocation(user_id: str, body: Allocation, request: Request, admin: OrgAdmin, db: DB) -> dict:
+    """Set or clear a member's spend allocation (budget). None lifts the cap. Admins cannot be capped."""
+    user = _org_user(db, admin, user_id)
+    if user.role != "member":
+        raise HTTPException(409, "Only members can have a spend allocation.")
+    user.allocation_paisa = body.allocation_paisa
+    audit.record(db, request, admin, "user.set_allocation", user.email, allocation_paisa=body.allocation_paisa)
+    db.commit()
+    return {"id": user.id, "allocation_paisa": user.allocation_paisa}
 
 
 class FinanceFlag(BaseModel):

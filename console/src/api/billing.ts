@@ -31,6 +31,11 @@ export interface BillingSummary {
   trial_expires_at: number | null;
   tax_rate: number;
   pay_instructions: PayInstructions;
+  /** "member" when the viewer is a capped member: balance_paisa is their allocation remaining, not the org's. */
+  scope: "organization" | "member";
+  /** The member's total allocation (budget) in paisa, or null for organisation-scoped viewers. */
+  allocation_paisa: number | null;
+  allocation: string | null;
 }
 
 export interface Package {
@@ -187,6 +192,8 @@ export interface PrepaidUsage {
   window_days: number;
   by_model: UsageLine[];
   by_key: UsageLine[];
+  /** "member" when scoped to a capped member's own allocation and resources. */
+  scope: "organization" | "member";
 }
 
 export function useBalanceUsage() {

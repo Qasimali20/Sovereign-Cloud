@@ -42,7 +42,7 @@ export function useUserActions() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: accountKeys.users });
   return {
     create: useMutation({
-      mutationFn: (body: { email: string; name: string; role: string }) =>
+      mutationFn: (body: { email: string; name: string; role: string; allocation_paisa?: number | null }) =>
         api<NewUserResult>("POST", "/org/users", body),
       onSuccess: refresh,
     }),
@@ -53,6 +53,11 @@ export function useUserActions() {
     setFinance: useMutation({
       mutationFn: ({ id, is_finance }: { id: string; is_finance: boolean }) =>
         api<unknown>("PATCH", `/org/users/${id}/finance`, { is_finance }),
+      onSuccess: refresh,
+    }),
+    setAllocation: useMutation({
+      mutationFn: ({ id, allocation_paisa }: { id: string; allocation_paisa: number | null }) =>
+        api<unknown>("PATCH", `/org/users/${id}/allocation`, { allocation_paisa }),
       onSuccess: refresh,
     }),
     resetPassword: useMutation({

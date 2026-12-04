@@ -135,10 +135,27 @@ def _owned_order(db: Session, user, order_id: str) -> Order:
     return order
 
 
+def _is_capped_member(user: User) -> bool:
+    """A member (not an org admin/owner) who has been given a spend allocation. Such a user sees only their
+    own allocation and usage, never the organisation's balance or orders."""
+    return user.role == "member" and user.allocation_paisa is not None
+
+
 @router.get("/billing/summary")
 def summary(user: CurrentUser, db: DB) -> dict:
     org = db.get(Organization, user.organization_id)
     settings = _settings(db)
+    if _is_capped_member(user):
+        remaining = max(0, user.allocation_paisa - ledger.member_spend_paisa(db, user.id))
+        return {
+            "customer_id": org.customer_id, "activation_status": org.activation_status,
+            "balance_paisa": remaining, "balance": money.format_rupees(remaining),
+            "alert_level": ledger.alert_level(remaining, org.low_balance_threshold_paisa),
+            "orders_under_review": 0, "trial_expires_at": None,
+            "tax_rate": settings.tax_rate, "pay_instructions": _pay_instructions(settings),
+            "scope": "member", "allocation_paisa": user.allocation_paisa,
+            "allocation": money.format_rupees(user.allocation_paisa),
+        }
     balance = ledger.balance_paisa(db, org)
     under_review = db.scalar(select(func.count()).select_from(Order).where(
         Order.organization_id == org.id, Order.status == order_status.UNDER_REVIEW))
@@ -149,17 +166,25 @@ def summary(user: CurrentUser, db: DB) -> dict:
         "orders_under_review": int(under_review or 0),
         "trial_expires_at": ledger.trial_expiry(db, org),
         "tax_rate": settings.tax_rate, "pay_instructions": _pay_instructions(settings),
+        "scope": "organization", "allocation_paisa": None, "allocation": None,
     }
 
 
-def _usage_view(request: Request, db: Session, org: Organization) -> dict:
+def _usage_view(request: Request, db: Session, org: Organization, member: User | None = None) -> dict:
     """Balance and usage for the customer dashboard: how long the balance lasts at the current burn rate,
-    where the spend is going (per model and per API key), and the low-balance alert state."""
-    balance = ledger.balance_paisa(db, org)
+    where the spend is going (per model and per API key), and the low-balance alert state. When `member` is
+    given, everything is scoped to that member: their allocation remaining as the balance, and only the spend
+    on the resources they created."""
+    restrict = ledger.member_api_key_ids(db, member.id) if member else None
+    if member is not None:
+        balance = max(0, member.allocation_paisa - ledger.member_spend_paisa(db, member.id))
+        trial_left = 0
+    else:
+        balance = ledger.balance_paisa(db, org)
+        trial_left = ledger.trial_remaining_paisa(db, org)
     since = time.time() - USAGE_WINDOW_DAYS * 86400
-    daily = ledger.spend_since_paisa(db, org.id, since) / USAGE_WINDOW_DAYS
+    daily = ledger.spend_since_paisa(db, org.id, since, restrict) / USAGE_WINDOW_DAYS
     days_left = round(balance / daily, 1) if daily > 0 and balance > 0 else None
-    trial_left = ledger.trial_remaining_paisa(db, org)
     threshold = org.low_balance_threshold_paisa
 
     catalog = request.app.state.platform.catalog
@@ -170,9 +195,9 @@ def _usage_view(request: Request, db: Session, org: Organization) -> dict:
 
     by_model = [{"model_id": mid, "name": model_label(mid), "spend_paisa": spend,
                  "spend": money.format_rupees(spend), "tokens_in": ti, "tokens_out": to}
-                for mid, spend, ti, to in ledger.spend_by_model(db, org.id)]
+                for mid, spend, ti, to in ledger.spend_by_model(db, org.id, restrict)]
 
-    key_rows = ledger.spend_by_api_key(db, org.id)
+    key_rows = ledger.spend_by_api_key(db, org.id, restrict)
     names = {r.id: r.name for r in db.scalars(
         select(Resource).where(Resource.id.in_([k for k, *_ in key_rows if k])))} if key_rows else {}
     by_key = [{"api_key_id": kid, "name": names.get(kid, "Removed endpoint" if kid else "Unattributed"),
@@ -187,12 +212,14 @@ def _usage_view(request: Request, db: Session, org: Organization) -> dict:
         "daily_burn_paisa": int(daily), "daily_burn": money.format_rupees(int(daily)),
         "days_left": days_left, "window_days": USAGE_WINDOW_DAYS,
         "by_model": by_model, "by_key": by_key,
+        "scope": "member" if member else "organization",
     }
 
 
 @router.get("/billing/usage")
 def usage(request: Request, user: CurrentUser, db: DB) -> dict:
-    return _usage_view(request, db, db.get(Organization, user.organization_id))
+    member = user if _is_capped_member(user) else None
+    return _usage_view(request, db, db.get(Organization, user.organization_id), member)
 
 
 class AlertThreshold(BaseModel):

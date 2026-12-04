@@ -225,6 +225,58 @@ function Activation() {
 // Balance + pending payment
 // ------------------------------------------------------------------------------------------------------------
 
+/** A capped member sees their own allocation (budget) rather than the organisation's balance. */
+function AllocationCard({ remaining, remainingPaisa, allocation }: { remaining: string; remainingPaisa: number; allocation: string }) {
+  const animated = useCountUp(remainingPaisa);
+  const settled = Math.round(animated) === remainingPaisa;
+  return (
+    <Card sx={{ bgcolor: brand.hero, color: brand.heroText, border: "none", mb: 2 }}>
+      <CardContent sx={{ p: 3 }}>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1, color: brand.heroMuted }}>
+          <AccountBalanceWalletOutlined fontSize="small" />
+          <Typography variant="body2">Your allocation remaining</Typography>
+        </Stack>
+        <Typography sx={{ fontSize: 40, fontWeight: 700, color: brand.green }} aria-live="polite">
+          {settled ? remaining : rupees(animated / 100)}
+        </Typography>
+        <Typography variant="body2" sx={{ color: brand.heroSubtle }}>
+          Of {allocation} allocated by your organisation · usage is drawn from this as you go.
+        </Typography>
+      </CardContent>
+    </Card>
+  );
+}
+
+function MemberAccount() {
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: "Home", to: "/" }, { label: "Account & usage" }]}
+        title="Account & usage"
+        subtitle="Your spend allocation and usage. Your organisation manages top-ups."
+      />
+      <MemberBalanceAndUsage />
+    </>
+  );
+}
+
+/** The member balance card reads from the same summary; split out so hooks stay at the top level. */
+function MemberBalanceAndUsage() {
+  const { data: summary } = useBillingSummary();
+  if (!summary) return <Loading />;
+  return (
+    <>
+      <AllocationCard
+        remaining={summary.balance}
+        remainingPaisa={summary.balance_paisa}
+        allocation={summary.allocation ?? summary.balance}
+      />
+      <UsageAlertBanner />
+      <UsageDashboard />
+    </>
+  );
+}
+
 function BalanceCard({ balance, balancePaisa, customerId }: { balance: string; balancePaisa: number; customerId: string | null }) {
   // Count up to the new balance when it changes (e.g. a top-up is credited). While animating we format the
   // in-between value ourselves; once settled we show the server's exact string so the format always matches.
@@ -407,9 +459,11 @@ function UsageDashboard() {
           <Grid size={{ xs: 12, sm: 6 }}>
             <StatTile label="Daily burn" value={usage.daily_burn} hint={`Average over ${usage.window_days} days`} />
           </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <StatTile label="Trial remaining" value={usage.trial_remaining} />
-          </Grid>
+          {usage.scope !== "member" && (
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <StatTile label="Trial remaining" value={usage.trial_remaining} />
+            </Grid>
+          )}
         </Grid>
       </Panel>
       <SpendTable title="Spend by model" rows={usage.by_model} keyLabel="Model" />
@@ -934,6 +988,10 @@ export function Account() {
   const [tab, setTab] = useState(0);
 
   if (!summary) return <Loading />;
+
+  // A capped member sees only their own allocation and usage, never the organisation's balance, orders or
+  // top-up controls (which require an admin anyway).
+  if (summary.scope === "member") return <MemberAccount />;
 
   const activated = summary.activation_status === "activated";
   const orderList = orders ?? [];

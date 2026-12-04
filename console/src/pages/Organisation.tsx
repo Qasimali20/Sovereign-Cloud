@@ -24,7 +24,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { useOrgUsers, useProjectActions, useUserActions } from "../api/accounts";
 import { useMe } from "../api/hooks";
@@ -40,7 +40,7 @@ import type { OrgUser } from "../api/types";
 import { AuditTable } from "../components/AuditTable";
 import { TemporaryPassword } from "../components/Password";
 import { ConfirmDialog, Loading, PageHeader, Panel } from "../components/ui";
-import { formatDate } from "../format";
+import { formatDate, rupees } from "../format";
 import { useProject } from "../project";
 
 const PROJECT_NAME = /^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$/;
@@ -50,16 +50,20 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState("member");
+  const [allocation, setAllocation] = useState(""); // Rs; blank = no cap
   const close = () => {
     setEmail("");
     setName("");
     setRole("member");
+    setAllocation("");
     create.reset();
     onClose();
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate({ email: email.trim(), name: name.trim(), role });
+    const allocation_paisa =
+      role === "member" && allocation.trim() ? Math.round(Number(allocation) * 100) : null;
+    create.mutate({ email: email.trim(), name: name.trim(), role, allocation_paisa });
   };
   const result = create.data;
   return (
@@ -85,6 +89,11 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 <MenuItem value="member">Member</MenuItem>
                 <MenuItem value="admin">Admin</MenuItem>
               </TextField>
+              {role === "member" && (
+                <TextField label="Spend allocation (Rs, optional)" type="number" value={allocation}
+                  onChange={(e) => setAllocation(e.target.value)}
+                  helperText="A budget this member can spend. Leave blank for no cap (full organisation balance)." />
+              )}
             </Stack>
           </Box>
         )}
@@ -109,6 +118,59 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
+/** Set or clear a member's spend allocation (budget). */
+function AllocationDialog({ user, onClose }: { user: OrgUser | null; onClose: () => void }) {
+  const { setAllocation } = useUserActions();
+  const [value, setValue] = useState("");
+  useEffect(() => {
+    if (user) setValue(user.allocation_paisa == null ? "" : String(user.allocation_paisa / 100));
+  }, [user]);
+  const save = (allocation_paisa: number | null) => {
+    if (!user) return;
+    setAllocation.mutate({ id: user.id, allocation_paisa }, { onSuccess: onClose });
+  };
+  return (
+    <Dialog open={Boolean(user)} onClose={setAllocation.isPending ? undefined : onClose} maxWidth="xs" fullWidth>
+      <DialogTitle>Spend allocation</DialogTitle>
+      <DialogContent>
+        {setAllocation.error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {setAllocation.error.message}
+          </Alert>
+        )}
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          {user?.email} can spend up to this budget. Their console shows only this allocation, and their
+          metered calls stop once it is used up.
+        </Typography>
+        <TextField
+          fullWidth
+          type="number"
+          label="Allocation (Rs)"
+          autoFocus
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          helperText="Leave blank and choose “No cap” to remove the limit."
+        />
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose} disabled={setAllocation.isPending}>
+          Cancel
+        </Button>
+        <Button color="inherit" disabled={setAllocation.isPending} onClick={() => save(null)}>
+          No cap
+        </Button>
+        <Button
+          variant="contained"
+          disabled={setAllocation.isPending || !value.trim() || Number(value) < 0}
+          onClick={() => save(Math.round(Number(value) * 100))}
+        >
+          {setAllocation.isPending ? "Saving…" : "Set budget"}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
 function Users() {
   const { data: me } = useMe();
   const { data: users, isLoading } = useOrgUsers();
@@ -118,8 +180,10 @@ function Users() {
   // The user being reset stays set until the dialog has finished closing, so its contents do not blank out.
   const [resetting, setResetting] = useState<OrgUser | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [allocating, setAllocating] = useState<OrgUser | null>(null);
   const reset = actions.resetPassword;
-  const error = actions.setRole.error ?? actions.remove.error ?? actions.setFinance.error;
+  const error =
+    actions.setRole.error ?? actions.remove.error ?? actions.setFinance.error ?? actions.setAllocation.error;
   // Only TMC platform admins can assign the finance team (payment-verification queue), and the control is
   // only meaningful within the TMC organisation. Hidden for ordinary customer organisations.
   const showFinance = Boolean(me?.is_platform_admin);
@@ -148,6 +212,7 @@ function Users() {
               <TableCell>Username</TableCell>
               <TableCell>Name</TableCell>
               <TableCell>Role</TableCell>
+              <TableCell>Allocation</TableCell>
               {showFinance && <TableCell align="center">Finance</TableCell>}
               <TableCell>Added</TableCell>
               <TableCell align="right">Actions</TableCell>
@@ -174,13 +239,23 @@ function Users() {
                       <MenuItem value="admin">Admin</MenuItem>
                     </Select>
                   </TableCell>
+                  <TableCell>
+                    {u.role === "member" ? (
+                      <Button size="small" variant="text" onClick={() => setAllocating(u)}
+                        sx={{ textTransform: "none", minWidth: 0, p: 0.25 }}>
+                        {u.allocation_paisa == null ? "No cap" : rupees(u.allocation_paisa / 100)}
+                      </Button>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">—</Typography>
+                    )}
+                  </TableCell>
                   {showFinance && (
                     <TableCell align="center">
                       <Switch
                         size="small"
                         checked={u.is_finance}
                         disabled={actions.setFinance.isPending}
-                        inputProps={{ "aria-label": `Finance team: ${u.email}` }}
+                        slotProps={{ input: { "aria-label": `Finance team: ${u.email}` } }}
                         onChange={(e) => actions.setFinance.mutate({ id: u.id, is_finance: e.target.checked })}
                       />
                     </TableCell>
@@ -215,6 +290,7 @@ function Users() {
         </Table>
       )}
       <AddUserDialog open={adding} onClose={() => setAdding(false)} />
+      <AllocationDialog user={allocating} onClose={() => setAllocating(null)} />
       <ConfirmDialog
         open={Boolean(removing)}
         title="Remove user?"

@@ -26,6 +26,8 @@ export interface OrgUser {
   must_change_password: boolean;
   /** On the TMC finance team (works the payment-verification queue). Platform-admin-managed, TMC staff only. */
   is_finance: boolean;
+  /** A member's spend allocation (budget) in paisa, or null for no cap (admins, or an unrestricted member). */
+  allocation_paisa: number | null;
 }
 
 export interface NewUserResult {
