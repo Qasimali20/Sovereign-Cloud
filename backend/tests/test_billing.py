@@ -28,7 +28,7 @@ def _setup(db: Session, *, activated: bool = True) -> tuple[Organization, User, 
     db.add(org)
     db.flush()
     user = User(organization_id=org.id, email="owner@acme.test", name="Owner", password_hash="x",
-                org_role="owner")
+                org_role="owner", email_verified=True)
     pkg = Package(name="Starter", credit_paisa=500_000, bonus_credit_paisa=0, price_paisa=500_000)
     db.add_all([user, pkg])
     db.flush()
@@ -173,3 +173,34 @@ def test_reject_sets_reason_and_status() -> None:
     billing.upload_proof(db, org, user, order, _settings(db), method="bank_transfer", amount_paisa=500_000,
                          reference="TXN-E")
     assert order.status == order_status.UNDER_REVIEW
+
+
+def test_trial_key_public_vs_company_domain() -> None:
+    # A public mailbox is keyed per person (the full address); a company domain is keyed per company.
+    assert ledger.trial_key("Alice@Gmail.com") == "alice@gmail.com"
+    assert ledger.trial_key("bob@gmail.com") != ledger.trial_key("alice@gmail.com")
+    assert ledger.trial_key("a@acme.com") == "acme.com" == ledger.trial_key("b@acme.com")
+
+
+def test_trial_is_per_person_on_public_domains_but_per_company_otherwise() -> None:
+    db = _session()
+    settings = _settings(db)
+
+    def activate(slug: str, email: str, phone: str = "") -> int:
+        org = Organization(name=slug, slug=slug, activation_status="activated")
+        db.add(org)
+        db.flush()
+        grant = ledger.grant_trial(db, org, settings, email_domain=ledger.trial_key(email), phone=phone)
+        db.flush()
+        return grant.amount_paisa if grant else 0
+
+    # Two different gmail people both get a trial; the same person twice does not.
+    assert activate("p1", "alice@gmail.com") == settings.trial_amount_paisa
+    assert activate("p2", "bob@gmail.com") == settings.trial_amount_paisa
+    assert activate("p3", "alice@gmail.com") == 0
+    # Same company domain: only the first gets a trial.
+    assert activate("c1", "x@acme.com") == settings.trial_amount_paisa
+    assert activate("c2", "y@acme.com") == 0
+    # Phone also dedups an individual across addresses.
+    assert activate("ph1", "z@acme2.com", phone="+92300") == settings.trial_amount_paisa
+    assert activate("ph2", "other@acme3.com", phone="+92300") == 0

@@ -209,6 +209,8 @@ def set_alert_threshold(body: AlertThreshold, request: Request, admin: OrgAdmin,
 def activate(body: Activation, request: Request, admin: OrgAdmin, db: DB) -> dict:
     """Collect the billing profile and activate the account. A Customer ID is assigned once and the one-time
     free trial is granted (once per company email domain). Idempotent on the Customer ID and the trial."""
+    if not admin.email_verified:
+        raise HTTPException(403, "Verify your email before activating your account.")
     org = db.get(Organization, admin.organization_id)
     for field in ("account_type", "legal_name", "ntn", "strn", "billing_address", "city",
                   "billing_contact_name", "billing_contact_email", "billing_contact_phone", "po_required"):
@@ -217,8 +219,7 @@ def activate(body: Activation, request: Request, admin: OrgAdmin, db: DB) -> dic
         org.customer_id = ids.next_customer_id(db)
     org.activation_status = "activated"
     settings = _settings(db)
-    domain = admin.email.split("@", 1)[1] if "@" in admin.email else ""
-    ledger.grant_trial(db, org, settings, email_domain=domain)
+    ledger.grant_trial(db, org, settings, email_domain=ledger.trial_key(admin.email), phone=admin.phone)
     audit.record(db, request, admin, "account.activated", org.customer_id or org.slug,
                  organization_id=org.id, actor_type="customer", entity="organization", entity_id=org.customer_id)
     db.commit()

@@ -48,6 +48,8 @@ def place_order(db: Session, catalog: Catalog, org: Organization, user: User, se
                 lines: list[dict[str, Any]] | None = None, request: Request | None = None) -> Order:
     """Create an order at Awaiting payment. Prices and the tax rate are copied on, so later changes never
     apply to it. Custom orders below the configured minimum are refused."""
+    if not user.email_verified:
+        raise HTTPException(403, "Verify your email before buying.")
     if org.activation_status != "activated":
         raise HTTPException(403, "Activate your account before buying.")
     if payment_method not in ("bank_transfer", "pay_order"):

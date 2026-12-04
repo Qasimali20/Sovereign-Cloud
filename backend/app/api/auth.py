@@ -21,6 +21,7 @@ def user_view(user: User) -> dict:
         "email": user.email,
         "name": user.name,
         "role": user.role,
+        "email_verified": user.email_verified,
         "is_platform_admin": user.is_platform_admin,
         "is_payment_reviewer": user.is_payment_reviewer,
         "must_change_password": user.must_change_password,

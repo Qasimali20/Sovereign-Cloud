@@ -8,7 +8,7 @@ from app.security import hash_password
 from tests.conftest import PASSWORD
 
 
-def _seed_customer(client: TestClient, *, activated: bool = False) -> str:
+def _seed_customer(client: TestClient, *, activated: bool = False, verified: bool = True) -> str:
     """Create a customer organisation with an admin (role admin, org owner) and a standard package."""
     with client.app.state.sessions() as db:
         org = Organization(name="Acme Ltd", slug="acme",
@@ -16,7 +16,7 @@ def _seed_customer(client: TestClient, *, activated: bool = False) -> str:
                            customer_id="TMC-C-000001" if activated else None)
         db.add(org)
         db.flush()
-        db.add(User(organization_id=org.id, email="owner@acme.test", name="Owner",
+        db.add(User(organization_id=org.id, email="owner@acme.test", name="Owner", email_verified=verified,
                     password_hash=hash_password(PASSWORD), role="admin", org_role="owner"))
         db.add(Package(name="Starter", credit_paisa=500_000, bonus_credit_paisa=0, price_paisa=500_000,
                        sort_order=1))
@@ -57,6 +57,17 @@ def test_place_requires_activation(client: TestClient) -> None:
     r = client.post("/v1/billing/orders", headers=headers,
                     json={"type": "standard", "payment_method": "bank_transfer", "package_id": pkg})
     assert r.status_code == 403
+
+
+def test_unverified_email_cannot_activate(client: TestClient) -> None:
+    email = _seed_customer(client, verified=False)
+    headers = _auth(client, email)
+    r = client.post("/v1/billing/activate", headers=headers, json={
+        "legal_name": "Acme Ltd", "billing_address": "1 Mall Road", "city": "Lahore"})
+    assert r.status_code == 403
+    assert "verify your email" in r.json()["detail"].lower()
+    # Still registered, no Customer ID, no trial.
+    assert client.get("/v1/billing/summary", headers=headers).json()["activation_status"] == "registered"
 
 
 def test_standard_order_place_proof_and_track(client: TestClient) -> None:
