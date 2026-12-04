@@ -24,3 +24,18 @@ def send_email_verification(provider: str, public_base_url: str, email: str, tok
     # Real providers plug in here (SMTP / transactional email). They must not return the link.
     log.info("sent verification email to %s via %s", email, provider)
     return None
+
+
+def invitation_link(public_base_url: str, token: str) -> str:
+    return f"{public_base_url.rstrip('/')}/accept-invite?token={token}"
+
+
+def send_invitation(provider: str, public_base_url: str, email: str, token: str, org_name: str) -> str | None:
+    """Deliver a colleague invitation link. Like verification, the "stub" provider returns the link so the
+    flow works without a mail server; a real provider emails it and returns None."""
+    link = invitation_link(public_base_url, token)
+    if provider == "stub":
+        log.info("[stub email] invitation to %s (join %s): %s", email, org_name, link)
+        return link
+    log.info("sent invitation email to %s via %s", email, provider)
+    return None

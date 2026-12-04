@@ -21,11 +21,20 @@ import {
   TableRow,
   TextField,
   Tooltip,
+  Typography,
 } from "@mui/material";
 import { useState, type FormEvent } from "react";
 
 import { useOrgUsers, useProjectActions, useUserActions } from "../api/accounts";
 import { useMe } from "../api/hooks";
+import { ApiError } from "../api/client";
+import {
+  type Invitation,
+  useInvitations,
+  useInvite,
+  useResendInvite,
+  useRevokeInvite,
+} from "../api/invitations";
 import type { OrgUser } from "../api/types";
 import { AuditTable } from "../components/AuditTable";
 import { TemporaryPassword } from "../components/Password";
@@ -315,6 +324,116 @@ function Projects() {
   );
 }
 
+const INVITE_STATUS: Record<Invitation["status"], { color: string; bg: string }> = {
+  pending: { color: "#8a6d00", bg: "#FFF4D6" },
+  accepted: { color: "#1b7a3d", bg: "#E4F6E8" },
+  expired: { color: "#8a8f8d", bg: "#EEF1F0" },
+};
+
+function Invitations() {
+  const { data: invites, isLoading } = useInvitations();
+  const invite = useInvite();
+  const resend = useResendInvite();
+  const revoke = useRevokeInvite();
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"member" | "admin">("member");
+
+  const send = (event: FormEvent) => {
+    event.preventDefault();
+    if (email.trim()) invite.mutate({ email: email.trim(), role }, { onSuccess: () => setEmail("") });
+  };
+
+  return (
+    <Panel
+      title="Invite colleagues"
+      subtitle="Invited colleagues join this same account and Customer ID — they don't open a separate one."
+    >
+      {(invite.error || resend.error || revoke.error) && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {[invite.error, resend.error, revoke.error].map((e) => (e instanceof ApiError ? e.message : null)).find(Boolean) ??
+            "Something went wrong."}
+        </Alert>
+      )}
+      {invite.data?.invitation_link && (
+        <Alert severity="info" sx={{ mb: 2, wordBreak: "break-all" }}>
+          Development mode: share this invite link — {invite.data.invitation_link}
+        </Alert>
+      )}
+      <Box component="form" onSubmit={send}>
+        <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1.5, alignItems: "flex-start" }}>
+          <TextField
+            fullWidth
+            size="small"
+            type="email"
+            label="Colleague's work email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <Select size="small" value={role} onChange={(e) => setRole(e.target.value as "member" | "admin")}
+            sx={{ minWidth: 130 }}>
+            <MenuItem value="member">Member</MenuItem>
+            <MenuItem value="admin">Admin</MenuItem>
+          </Select>
+          <Button type="submit" variant="contained" disabled={invite.isPending || !email.trim()}
+            sx={{ whiteSpace: "nowrap" }}>
+            {invite.isPending ? "Sending…" : "Send invite"}
+          </Button>
+        </Stack>
+      </Box>
+
+      {isLoading ? (
+        <Loading />
+      ) : invites && invites.length > 0 ? (
+        <Table size="small" sx={{ mt: 2 }}>
+          <TableHead>
+            <TableRow>
+              <TableCell>Email</TableCell>
+              <TableCell>Role</TableCell>
+              <TableCell>Status</TableCell>
+              <TableCell>Expires</TableCell>
+              <TableCell align="right">Actions</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {invites.map((inv) => {
+              const s = INVITE_STATUS[inv.status];
+              return (
+                <TableRow key={inv.id} hover>
+                  <TableCell>{inv.email}</TableCell>
+                  <TableCell>{inv.role}</TableCell>
+                  <TableCell>
+                    <Chip size="small" label={inv.status} sx={{ bgcolor: s.bg, color: s.color, fontWeight: 600 }} />
+                  </TableCell>
+                  <TableCell>{formatDate(inv.expires_at)}</TableCell>
+                  <TableCell align="right">
+                    {inv.status !== "accepted" && (
+                      <>
+                        <Button size="small" disabled={resend.isPending} onClick={() => resend.mutate(inv.id)}>
+                          Resend
+                        </Button>
+                        <Tooltip title="Revoke invitation">
+                          <IconButton size="small" color="error" disabled={revoke.isPending}
+                            onClick={() => revoke.mutate(inv.id)}>
+                            <DeleteOutlined fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      ) : (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+          No invitations yet.
+        </Typography>
+      )}
+    </Panel>
+  );
+}
+
 export function Organisation() {
   const { data: me } = useMe();
   if (!me) return <Loading />;
@@ -325,6 +444,7 @@ export function Organisation() {
     <>
       <PageHeader title="Organisation" subtitle={`Users, projects and activity of ${me.organization.name}.`} />
       <Users />
+      <Invitations />
       <Projects />
       <Panel title="Activity" subtitle="Sign-ins and every change to users, projects and resources, newest first.">
         <AuditTable scope="org" />
