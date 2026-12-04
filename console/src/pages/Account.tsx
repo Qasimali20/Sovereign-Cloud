@@ -24,7 +24,7 @@ import {
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 
-import { ApiError } from "../api/client";
+import { ApiError, downloadFile } from "../api/client";
 import {
   type CustomLineInput,
   type CustomQuote,
@@ -71,6 +71,27 @@ function OrderStatusChip({ status }: { status: OrderStatus }) {
 
 function errorText(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Try again.";
+}
+
+/** Download an order document with the bearer token (a plain link cannot send it). */
+function DocButton({ url, filename, label }: { url: string; filename: string; label: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      size="small"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await downloadFile(url, filename);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {label}
+    </Button>
+  );
 }
 
 // ------------------------------------------------------------------------------------------------------------
@@ -214,9 +235,14 @@ function PendingPayment({ order, pay }: { order: Order; pay: PayInstructions }) 
       title={`Payment due — ${order.order_number}`}
       subtitle={`${order.total} payable by ${bank ? "bank transfer" : "pay order"}`}
       action={
-        <Button color="inherit" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-          Cancel order
-        </Button>
+        <Stack direction="row" spacing={1}>
+          {order.proforma_url && (
+            <DocButton url={order.proforma_url} filename={`${order.order_number}-proforma.pdf`} label="Proforma" />
+          )}
+          <Button color="inherit" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+            Cancel order
+          </Button>
+        </Stack>
       }
       sx={{ borderLeft: `3px solid ${brand.warnText}` }}
     >
@@ -500,15 +526,17 @@ function OrdersTable({ orders }: { orders: Order[] }) {
                 <OrderStatusChip status={o.status} />
               </TableCell>
               <TableCell align="right">
-                {o.receipt_url ? (
-                  <Button size="small" href={`/v1${o.receipt_url}`} target="_blank" rel="noreferrer">
-                    Receipt
-                  </Button>
-                ) : (
-                  <Typography variant="caption" color="text.secondary">
-                    —
-                  </Typography>
-                )}
+                <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end" }}>
+                  {o.proforma_url && (
+                    <DocButton url={o.proforma_url} filename={`${o.order_number}-proforma.pdf`} label="Proforma" />
+                  )}
+                  {o.receipt_url && (
+                    <DocButton url={o.receipt_url} filename={`${o.order_number}-receipt.pdf`} label="Receipt" />
+                  )}
+                  {o.tax_invoice_url && (
+                    <DocButton url={o.tax_invoice_url} filename={`${o.order_number}-tax-invoice.pdf`} label="Tax invoice" />
+                  )}
+                </Stack>
               </TableCell>
             </TableRow>
           ))}

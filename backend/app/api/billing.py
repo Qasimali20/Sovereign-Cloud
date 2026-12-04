@@ -3,15 +3,15 @@ top-up order, upload a payment proof, and track orders. Money and the order life
 app.ledger and app.money; these routes are the thin HTTP layer that authenticates, commits and shapes views.
 """
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import app_settings, audit, billing, ids, ledger, money, order_status
+from app import app_settings, audit, billing, documents, ids, ledger, money, order_status
 from app.api.resources import PlatformDep
 from app.deps import DB, CurrentUser, OrgAdmin
-from app.models import Order, OrderLine, Organization, Package, PaymentProof
+from app.models import Order, OrderLine, Organization, Package, PaymentProof, User
 
 router = APIRouter(tags=["billing"])
 
@@ -237,3 +237,54 @@ def cancel_order(order_id: str, request: Request, admin: OrgAdmin, db: DB) -> di
         raise HTTPException(409, str(exc)) from exc
     db.commit()
     return order_view(db, order, detail=True)
+
+
+# ------------------------------------------------------------------------------------------------------------
+# Documents (proforma invoice, payment receipt, tax invoice) as PDF
+# ------------------------------------------------------------------------------------------------------------
+
+def _order_for_document(db: Session, user: User, order_id: str) -> Order:
+    """An order the caller may see a document for: their own organisation's, or any order if the caller is
+    TMC staff (platform operator or payment reviewer)."""
+    order = db.get(Order, order_id)
+    staff = user.is_platform_admin or user.is_payment_reviewer
+    if order is None or (order.organization_id != user.organization_id and not staff):
+        raise HTTPException(404, "Order not found")
+    return order
+
+
+def _order_lines(db: Session, order: Order) -> list[OrderLine]:
+    return list(db.scalars(select(OrderLine).where(OrderLine.order_id == order.id).order_by(OrderLine.id)))
+
+
+def _pdf(data: bytes, filename: str) -> Response:
+    return Response(content=data, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{filename}"'})
+
+
+@router.get("/billing/orders/{order_id}/proforma.pdf")
+def proforma_pdf(order_id: str, user: CurrentUser, db: DB) -> Response:
+    order = _order_for_document(db, user, order_id)
+    org = db.get(Organization, order.organization_id)
+    data = documents.render_proforma(order, org, _settings(db), _order_lines(db, order))
+    return _pdf(data, f"{order.order_number}-proforma.pdf")
+
+
+@router.get("/billing/orders/{order_id}/receipt.pdf")
+def receipt_pdf(order_id: str, user: CurrentUser, db: DB) -> Response:
+    order = _order_for_document(db, user, order_id)
+    if order.status != order_status.BALANCE_CREDITED:
+        raise HTTPException(409, "The receipt is available once the payment is approved.")
+    org = db.get(Organization, order.organization_id)
+    data = documents.render_receipt(order, org, _settings(db), billing._latest_proof(db, order))
+    return _pdf(data, f"{order.order_number}-receipt.pdf")
+
+
+@router.get("/billing/orders/{order_id}/tax-invoice.pdf")
+def tax_invoice_pdf(order_id: str, user: CurrentUser, db: DB) -> Response:
+    order = _order_for_document(db, user, order_id)
+    if order.status != order_status.BALANCE_CREDITED:
+        raise HTTPException(409, "The tax invoice is available once the payment is approved.")
+    org = db.get(Organization, order.organization_id)
+    data = documents.render_tax_invoice(order, org, _settings(db), _order_lines(db, order))
+    return _pdf(data, f"{order.order_number}-tax-invoice.pdf")

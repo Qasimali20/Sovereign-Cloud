@@ -113,3 +113,21 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   const response = await request(method, path, body);
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
+
+/** Download a file from the control plane with the bearer token (a plain <a href> cannot send it), then
+ * save it under `filename`. `path` is relative to /v1, e.g. "/billing/orders/123/proforma.pdf". */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const response = await request("GET", path);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
