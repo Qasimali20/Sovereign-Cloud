@@ -3,6 +3,7 @@ top-up order, upload a payment proof, and track orders. Money and the order life
 app.ledger and app.money; these routes are the thin HTTP layer that authenticates, commits and shapes views.
 """
 
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
@@ -13,9 +14,11 @@ from sqlalchemy.orm import Session
 from app import app_settings, audit, billing, documents, ids, ledger, money, order_status, storage
 from app.api.resources import PlatformDep
 from app.deps import DB, CurrentUser, OrgAdmin
-from app.models import Order, OrderLine, Organization, Package, PaymentProof, User
+from app.models import Order, OrderLine, Organization, Package, PaymentProof, Resource, User
 
 router = APIRouter(tags=["billing"])
+
+USAGE_WINDOW_DAYS = 30  # window used to estimate the daily burn rate and days-of-balance-left
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -141,6 +144,65 @@ def summary(user: CurrentUser, db: DB) -> dict:
         "balance_paisa": ledger.balance_paisa(db, org), "balance": money.format_rupees(org.balance_cache_paisa),
         "tax_rate": settings.tax_rate, "pay_instructions": _pay_instructions(settings),
     }
+
+
+def _usage_view(request: Request, db: Session, org: Organization) -> dict:
+    """Balance and usage for the customer dashboard: how long the balance lasts at the current burn rate,
+    where the spend is going (per model and per API key), and the low-balance alert state."""
+    balance = ledger.balance_paisa(db, org)
+    since = time.time() - USAGE_WINDOW_DAYS * 86400
+    daily = ledger.spend_since_paisa(db, org.id, since) / USAGE_WINDOW_DAYS
+    days_left = round(balance / daily, 1) if daily > 0 and balance > 0 else None
+    trial_left = ledger.trial_remaining_paisa(db, org)
+    threshold = org.low_balance_threshold_paisa
+
+    catalog = request.app.state.platform.catalog
+
+    def model_label(model_id: str | None) -> str:
+        model = catalog.model(model_id) if model_id else None
+        return model.name if model else (model_id or "Unattributed")
+
+    by_model = [{"model_id": mid, "name": model_label(mid), "spend_paisa": spend,
+                 "spend": money.format_rupees(spend), "tokens_in": ti, "tokens_out": to}
+                for mid, spend, ti, to in ledger.spend_by_model(db, org.id)]
+
+    key_rows = ledger.spend_by_api_key(db, org.id)
+    names = {r.id: r.name for r in db.scalars(
+        select(Resource).where(Resource.id.in_([k for k, *_ in key_rows if k])))} if key_rows else {}
+    by_key = [{"api_key_id": kid, "name": names.get(kid, "Removed endpoint" if kid else "Unattributed"),
+               "spend_paisa": spend, "spend": money.format_rupees(spend), "tokens_in": ti, "tokens_out": to}
+              for kid, spend, ti, to in key_rows]
+
+    return {
+        "balance_paisa": balance, "balance": money.format_rupees(balance),
+        "trial_remaining_paisa": trial_left, "trial_remaining": money.format_rupees(trial_left),
+        "threshold_paisa": threshold, "threshold": money.format_rupees(threshold),
+        "alert_level": ledger.alert_level(balance, threshold),
+        "daily_burn_paisa": int(daily), "daily_burn": money.format_rupees(int(daily)),
+        "days_left": days_left, "window_days": USAGE_WINDOW_DAYS,
+        "by_model": by_model, "by_key": by_key,
+    }
+
+
+@router.get("/billing/usage")
+def usage(request: Request, user: CurrentUser, db: DB) -> dict:
+    return _usage_view(request, db, db.get(Organization, user.organization_id))
+
+
+class AlertThreshold(BaseModel):
+    threshold_paisa: int = Field(ge=0, le=10_000_000_000)
+
+
+@router.put("/billing/alert-threshold")
+def set_alert_threshold(body: AlertThreshold, request: Request, admin: OrgAdmin, db: DB) -> dict:
+    org = db.get(Organization, admin.organization_id)
+    org.low_balance_threshold_paisa = body.threshold_paisa
+    # Re-sync the notified level to the current one, so moving the threshold does not immediately re-alert.
+    org.balance_alert_level = ledger.alert_level(ledger.balance_paisa(db, org), body.threshold_paisa)
+    audit.record(db, request, admin, "billing.alert_threshold", org.customer_id or org.id,
+                 threshold_paisa=body.threshold_paisa)
+    db.commit()
+    return _usage_view(request, db, org)
 
 
 @router.post("/billing/activate")

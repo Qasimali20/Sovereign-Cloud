@@ -11,6 +11,7 @@ import {
   Grid,
   IconButton,
   MenuItem,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -26,6 +27,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { ApiError, downloadFile, planStore } from "../api/client";
 import {
+  type AlertLevel,
   type CustomLineInput,
   type CustomQuote,
   ORDER_STATUS_LABEL,
@@ -33,18 +35,22 @@ import {
   type OrderStatus,
   type Package,
   type PayInstructions,
+  type PrepaidUsage,
   type StoredFile,
+  type UsageLine,
   useActivate,
+  useBalanceUsage,
   useBillingSummary,
   useCancelOrder,
   useCustomQuote,
   useOrders,
   usePackages,
   usePlaceOrder,
+  useSetAlertThreshold,
   useUploadProof,
   useUploadProofFiles,
 } from "../api/billing";
-import { useCatalog } from "../api/hooks";
+import { useCatalog, useMe } from "../api/hooks";
 import { KeyValues, Loading, PageHeader, Panel } from "../components/ui";
 import { dateTime, relativeTime, rupees } from "../format";
 import { brand } from "../theme";
@@ -164,6 +170,169 @@ function BalanceCard({ balance, customerId }: { balance: string; customerId: str
         </Typography>
       </CardContent>
     </Card>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Usage & low-balance alerts
+// ------------------------------------------------------------------------------------------------------------
+
+const ALERT_SEVERITY: Record<Exclude<AlertLevel, "ok">, "warning" | "error"> = {
+  low: "warning",
+  critical: "error",
+  empty: "error",
+};
+
+const ALERT_MESSAGE: Record<Exclude<AlertLevel, "ok">, string> = {
+  low: "Your balance is running low. Top up to avoid interruption.",
+  critical: "Your balance is critically low — top up now to keep your services running.",
+  empty: "Your balance is exhausted. Requests are blocked until you top up.",
+};
+
+function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <Card sx={{ height: "100%" }}>
+      <CardContent sx={{ p: 2.5 }}>
+        <Typography variant="caption" color="text.secondary">
+          {label}
+        </Typography>
+        <Typography sx={{ fontSize: 24, fontWeight: 700, mt: 0.5 }}>{value}</Typography>
+        {hint && (
+          <Typography variant="caption" color="text.secondary">
+            {hint}
+          </Typography>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SpendTable({ title, rows, keyLabel }: { title: string; rows: UsageLine[]; keyLabel: string }) {
+  if (rows.length === 0) return null;
+  return (
+    <Panel title={title}>
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>{keyLabel}</TableCell>
+            <TableCell align="right">Tokens in</TableCell>
+            <TableCell align="right">Tokens out</TableCell>
+            <TableCell align="right">Spend</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((r, i) => (
+            <TableRow key={r.model_id ?? r.api_key_id ?? i}>
+              <TableCell>{r.name}</TableCell>
+              <TableCell align="right">{r.tokens_in.toLocaleString()}</TableCell>
+              <TableCell align="right">{r.tokens_out.toLocaleString()}</TableCell>
+              <TableCell align="right">{r.spend}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Panel>
+  );
+}
+
+function AlertThresholdSetter({ usage }: { usage: PrepaidUsage }) {
+  const setThreshold = useSetAlertThreshold();
+  const [value, setValue] = useState(String(usage.threshold_paisa / 100));
+  const paisa = Math.round(Number(value) * 100);
+  const valid = Number.isFinite(paisa) && paisa >= 0;
+  const dirty = paisa !== usage.threshold_paisa;
+
+  return (
+    <Panel
+      title="Low-balance alert"
+      subtitle="We'll notify your admins when your balance drops to this amount, and again when it's nearly gone."
+    >
+      {setThreshold.isError && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {errorText(setThreshold.error)}
+        </Alert>
+      )}
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <TextField
+          label="Alert me at (Rs)"
+          type="number"
+          size="small"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          helperText={usage.threshold_paisa > 0 ? `Currently ${usage.threshold}` : "No alert set"}
+        />
+        <Button
+          variant="contained"
+          sx={{ mt: 0.5 }}
+          disabled={!valid || !dirty || setThreshold.isPending}
+          onClick={() => setThreshold.mutate(paisa)}
+        >
+          {setThreshold.isPending ? "Saving…" : "Save"}
+        </Button>
+        {usage.threshold_paisa > 0 && (
+          <Button
+            sx={{ mt: 0.5 }}
+            disabled={setThreshold.isPending}
+            onClick={() => {
+              setValue("0");
+              setThreshold.mutate(0);
+            }}
+          >
+            Turn off
+          </Button>
+        )}
+      </Stack>
+    </Panel>
+  );
+}
+
+function UsageDashboard() {
+  const { data: usage, isLoading } = useBalanceUsage();
+  const { data: me } = useMe();
+  const isAdmin = me?.role === "admin";
+
+  if (isLoading || !usage) {
+    return (
+      <Panel title="Usage">
+        <Grid container spacing={2}>
+          {[0, 1, 2].map((i) => (
+            <Grid size={{ xs: 12, sm: 4 }} key={i}>
+              <Skeleton variant="rounded" height={96} />
+            </Grid>
+          ))}
+        </Grid>
+      </Panel>
+    );
+  }
+
+  return (
+    <>
+      {usage.alert_level !== "ok" && (
+        <Alert severity={ALERT_SEVERITY[usage.alert_level]} sx={{ mb: 2 }}>
+          {ALERT_MESSAGE[usage.alert_level]}
+        </Alert>
+      )}
+      <Panel title="Usage" subtitle={`Spend over the last ${usage.window_days} days.`}>
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, sm: 4 }}>
+            <StatTile label="Daily burn" value={usage.daily_burn} hint={`Average over ${usage.window_days} days`} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 4 }}>
+            <StatTile
+              label="Estimated days left"
+              value={usage.days_left === null ? "—" : `${usage.days_left} days`}
+              hint={usage.days_left === null ? "No recent usage" : "At the current daily burn"}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 4 }}>
+            <StatTile label="Trial remaining" value={usage.trial_remaining} />
+          </Grid>
+        </Grid>
+      </Panel>
+      <SpendTable title="Spend by model" rows={usage.by_model} keyLabel="Model" />
+      <SpendTable title="Spend by API key" rows={usage.by_key} keyLabel="API key" />
+      {isAdmin && <AlertThresholdSetter usage={usage} />}
+    </>
   );
 }
 
@@ -645,6 +814,7 @@ export function Account() {
           <BalanceCard balance={summary.balance} customerId={summary.customer_id} />
           {pending && <PendingPayment order={pending} pay={summary.pay_instructions} />}
           {underReview && !pending && <UnderReviewNotice order={underReview} />}
+          <UsageDashboard />
           <AddCredit packages={packages ?? []} />
           <OrdersTable orders={orders ?? []} />
         </>

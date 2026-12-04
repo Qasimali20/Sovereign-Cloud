@@ -1,7 +1,7 @@
 """Time-driven billing housekeeping: unpaid orders lapse, slow reviews escalate once, and expired trials
 have their unspent credit removed."""
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -81,4 +81,43 @@ def test_sweep_runs_all_jobs() -> None:
     org = _org(db)
     _order(db, org, order_status.AWAITING_PAYMENT, expires_at=now() - 10)
     result = billing_jobs.sweep(db)
-    assert result == {"lapsed": 1, "escalated": 0, "trials_expired": 0}
+    assert result == {"lapsed": 1, "escalated": 0, "trials_expired": 0, "balance_alerts": 0}
+
+
+def _admin(db: Session, org: Organization) -> User:
+    user = User(organization_id=org.id, email="admin@acme.test", name="Admin",
+                password_hash="x", role="admin")
+    db.add(user)
+    db.flush()
+    return user
+
+
+def _notes(db: Session, user_id: str) -> int:
+    return db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == user_id))
+
+
+def test_low_balance_alerts_fire_once_per_crossing_and_rearm() -> None:
+    db = _session()
+    org = _org(db)
+    org.low_balance_threshold_paisa = 100_000
+    admin = _admin(db, org)
+    ledger.add_entry(db, org, ledger.TOPUP, 150_000)  # above the threshold: nothing to alert
+    assert billing_jobs.low_balance_alerts(db) == 0
+    assert org.balance_alert_level in ("", "ok") and _notes(db, admin.id) == 0
+
+    ledger.record_usage(db, org, amount_paisa=80_000)  # balance 70,000 <= threshold → "low"
+    assert billing_jobs.low_balance_alerts(db) == 1
+    assert org.balance_alert_level == "low" and _notes(db, admin.id) == 1
+    assert billing_jobs.low_balance_alerts(db) == 0  # steady: no repeat alert
+
+    ledger.record_usage(db, org, amount_paisa=55_000)  # balance 15,000 <= 20,000 (20%) → "critical"
+    assert billing_jobs.low_balance_alerts(db) == 1
+    assert org.balance_alert_level == "critical" and _notes(db, admin.id) == 2
+
+    ledger.add_entry(db, org, ledger.TOPUP, 200_000)  # recovered above threshold: reset silently
+    assert billing_jobs.low_balance_alerts(db) == 0
+    assert org.balance_alert_level == "ok" and _notes(db, admin.id) == 2
+
+    ledger.record_usage(db, org, amount_paisa=200_000)  # dips again → alerts again
+    assert billing_jobs.low_balance_alerts(db) == 1
+    assert _notes(db, admin.id) == 3
