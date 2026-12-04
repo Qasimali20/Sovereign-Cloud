@@ -412,8 +412,8 @@ function Invitations() {
                           Resend
                         </Button>
                         <Tooltip title="Revoke invitation">
-                          <IconButton size="small" color="error" disabled={revoke.isPending}
-                            onClick={() => revoke.mutate(inv.id)}>
+                          <IconButton size="small" color="error" aria-label="Revoke invitation"
+                            disabled={revoke.isPending} onClick={() => revoke.mutate(inv.id)}>
                             <DeleteOutlined fontSize="small" />
                           </IconButton>
                         </Tooltip>

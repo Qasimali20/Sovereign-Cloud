@@ -96,8 +96,17 @@ function OrderProgress({ status }: { status: OrderStatus }) {
   const index = ORDER_STAGES.findIndex((s) => s.key === status);
   if (index < 0) return null; // rejected / cancelled are off the happy path
   const fill = ORDER_STAGES.length > 1 ? (index / (ORDER_STAGES.length - 1)) * 100 : 0;
+  const current = ORDER_STAGES[index];
   return (
-    <Box sx={{ mt: 2 }}>
+    <Box
+      sx={{ mt: 2 }}
+      role="progressbar"
+      aria-label={`Order progress: ${current?.label ?? ORDER_STATUS_LABEL[status]}`}
+      aria-valuemin={1}
+      aria-valuemax={ORDER_STAGES.length}
+      aria-valuenow={index + 1}
+      aria-valuetext={current?.label}
+    >
       <Box sx={{ position: "relative", height: 4, mx: 0.5, mb: 1 }}>
         <Box sx={{ position: "absolute", inset: 0, borderRadius: 2, bgcolor: brand.muted }} />
         <Box
