@@ -112,6 +112,14 @@ def trial_remaining_paisa(db: Session, org: Organization) -> int:
     return max(0, granted - spent)
 
 
+def trial_expiry(db: Session, org: Organization) -> float | None:
+    """When the organisation's trial runs out, but only while unspent trial credit remains. None once the
+    trial is used up or was never granted — so a caller can show a "trial ending" prompt only when it matters."""
+    if trial_remaining_paisa(db, org) <= 0:
+        return None
+    return db.scalar(select(func.min(TrialGrant.expires_at)).where(TrialGrant.organization_id == org.id))
+
+
 def ever_credited(db: Session, org: Organization) -> bool:
     """Whether the organisation has ever received credit (a top-up or a trial). A balance of zero only means
     "run out" for these; a brand-new account that was never funded is simply not using the service yet."""

@@ -1,6 +1,8 @@
 """Customer billing API: activate the account (Customer ID + free trial), see the balance, price and place
 a top-up order, upload a proof, and track and cancel orders, all over HTTP."""
 
+import time
+
 from fastapi.testclient import TestClient
 
 from app.models import Organization, Package, User
@@ -40,6 +42,7 @@ def test_activation_assigns_customer_id_and_grants_trial(client: TestClient) -> 
     before = client.get("/v1/billing/summary", headers=headers).json()
     assert before["activation_status"] == "registered" and before["customer_id"] is None
     assert before["balance_paisa"] == 0
+    assert before["orders_under_review"] == 0 and before["trial_expires_at"] is None
 
     r = client.post("/v1/billing/activate", headers=headers, json={
         "legal_name": "Acme Ltd", "billing_address": "1 Mall Road", "city": "Lahore"})
@@ -48,6 +51,11 @@ def test_activation_assigns_customer_id_and_grants_trial(client: TestClient) -> 
     assert body["activation_status"] == "activated"
     assert body["customer_id"] == "TMC-C-000001"
     assert body["balance_paisa"] == 50_000  # the one-time free trial (Rs 500)
+
+    # After activation the summary exposes the trial expiry (unspent trial remains) for the account banner.
+    after = client.get("/v1/billing/summary", headers=headers).json()
+    assert after["trial_expires_at"] is not None and after["trial_expires_at"] > time.time()
+    assert after["alert_level"] in ("ok", "low", "critical", "empty")
 
 
 def test_place_requires_activation(client: TestClient) -> None:

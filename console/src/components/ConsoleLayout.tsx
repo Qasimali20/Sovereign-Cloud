@@ -165,25 +165,95 @@ function CustomerIdChip() {
   );
 }
 
-/** Spec Stage 2: a registered (not yet activated) account sees a banner prompting activation, the way a
- * hyperscaler nudges new accounts. Hidden once the account is activated. */
-function ActivationBanner() {
+interface Banner {
+  severity: "error" | "warning" | "info";
+  message: string;
+  actionLabel: string;
+  to: string;
+}
+
+const DAY_MS = 86_400_000;
+
+/** The single most-urgent account prompt, chosen from the billing summary. Only one banner shows at a time,
+ * in descending urgency: balance run out, payment under review, balance low, trial ending, not activated.
+ * Balance prompts apply only to activated customers (a registered account has no balance or trial yet). */
+function pickBanner(data: ReturnType<typeof useBillingSummary>["data"]): Banner | null {
+  // Only real customers (a Customer ID is assigned at signup); never platform operators.
+  if (!data?.customer_id) return null;
+  const activated = data.activation_status === "activated";
+
+  if (activated && data.alert_level === "empty") {
+    return {
+      severity: "error",
+      message: "Your balance has run out. Metered services are paused until you add credit.",
+      actionLabel: "Add credit",
+      to: "/account",
+    };
+  }
+  if (activated && data.orders_under_review > 0) {
+    return {
+      severity: "info",
+      message:
+        data.orders_under_review === 1
+          ? "Your payment is under review. Your balance updates once it is approved."
+          : `${data.orders_under_review} of your payments are under review. Balances update once approved.`,
+      actionLabel: "View orders",
+      to: "/billing",
+    };
+  }
+  if (activated && (data.alert_level === "low" || data.alert_level === "critical")) {
+    return {
+      severity: "warning",
+      message:
+        data.alert_level === "critical"
+          ? "Your balance is very low. Top up now to keep your services running."
+          : "Your balance is running low. Add credit to avoid any interruption.",
+      actionLabel: "Add credit",
+      to: "/account",
+    };
+  }
+  if (activated && data.trial_expires_at) {
+    const days = Math.ceil((data.trial_expires_at * 1000 - Date.now()) / DAY_MS);
+    if (days >= 0 && days <= 3) {
+      return {
+        severity: "warning",
+        message:
+          days <= 0
+            ? "Your free trial ends today. Add credit to keep your services running."
+            : `Your free trial ends in ${days} day${days === 1 ? "" : "s"}. Add credit to keep going.`,
+        actionLabel: "Add credit",
+        to: "/account",
+      };
+    }
+  }
+  if (!activated) {
+    return {
+      severity: "info",
+      message:
+        "Activate your account to buy services. Products, docs and pricing are available now; purchasing unlocks after activation.",
+      actionLabel: "Activate account",
+      to: "/account",
+    };
+  }
+  return null;
+}
+
+function StatusBanner() {
   const navigate = useNavigate();
   const { data } = useBillingSummary();
-  // Only real customers (a Customer ID is assigned at signup) who have not activated yet; never operators.
-  if (!data?.customer_id || data.activation_status === "activated") return null;
+  const banner = pickBanner(data);
+  if (!banner) return null;
   return (
     <Alert
-      severity="info"
+      severity={banner.severity}
       sx={{ mb: 2 }}
       action={
-        <Button color="inherit" size="small" onClick={() => navigate("/account")}>
-          Activate account
+        <Button color="inherit" size="small" onClick={() => navigate(banner.to)}>
+          {banner.actionLabel}
         </Button>
       }
     >
-      Activate your account to buy services. Products, docs and pricing are available now; purchasing unlocks
-      after activation.
+      {banner.message}
     </Alert>
   );
 }
@@ -388,7 +458,7 @@ export function ConsoleLayout() {
       </Drawer>
       <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 4 }, pt: 10, pb: 6 }}>
         <Box sx={{ maxWidth: 1180, mx: "auto" }}>
-          <ActivationBanner />
+          <StatusBanner />
           {project ? <Outlet /> : <BrandedLoader variant="fullscreen" message="Loading your console…" />}
         </Box>
       </Box>

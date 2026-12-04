@@ -8,7 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import app_settings, audit, billing, documents, ids, ledger, money, order_status, storage
@@ -139,9 +139,15 @@ def _owned_order(db: Session, user, order_id: str) -> Order:
 def summary(user: CurrentUser, db: DB) -> dict:
     org = db.get(Organization, user.organization_id)
     settings = _settings(db)
+    balance = ledger.balance_paisa(db, org)
+    under_review = db.scalar(select(func.count()).select_from(Order).where(
+        Order.organization_id == org.id, Order.status == order_status.UNDER_REVIEW))
     return {
         "customer_id": org.customer_id, "activation_status": org.activation_status,
-        "balance_paisa": ledger.balance_paisa(db, org), "balance": money.format_rupees(org.balance_cache_paisa),
+        "balance_paisa": balance, "balance": money.format_rupees(org.balance_cache_paisa),
+        "alert_level": ledger.alert_level(balance, org.low_balance_threshold_paisa),
+        "orders_under_review": int(under_review or 0),
+        "trial_expires_at": ledger.trial_expiry(db, org),
         "tax_rate": settings.tax_rate, "pay_instructions": _pay_instructions(settings),
     }
 
