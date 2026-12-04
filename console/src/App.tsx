@@ -8,6 +8,7 @@ import { ForcedPasswordChange } from "./components/Password";
 import { PageHeader } from "./components/ui";
 import { AcceptInvite } from "./pages/AcceptInvite";
 import { Account } from "./pages/Account";
+import { AdminOrders } from "./pages/AdminOrders";
 import { Landing } from "./pages/Landing";
 import { Billing } from "./pages/Billing";
 import { BillingSettings } from "./pages/BillingSettings";
@@ -68,6 +69,7 @@ export function App() {
         <Route path="billing" element={<Billing />} />
         <Route path="organisation" element={<Organisation />} />
         <Route path="payments" element={<Payments />} />
+        <Route path="orders" element={<AdminOrders />} />
         <Route path="billing-settings" element={<BillingSettings />} />
         <Route path="customers" element={<Customers />} />
         <Route path="vms" element={<VmList />} />

@@ -4,14 +4,65 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { billingKeys, type Order } from "./billing";
-import { api } from "./client";
+import { billingKeys, type Order, type PaymentProof } from "./billing";
+import { api, downloadFile } from "./client";
+
+interface OrgRef {
+  id: string;
+  name: string;
+  customer_id: string | null;
+}
 
 export interface QueueOrder extends Order {
-  organization: { id: string; name: string; customer_id: string | null } | null;
+  organization: OrgRef | null;
+  proofs?: PaymentProof[];
+  duplicate_reference?: boolean;
   review_deadline?: number;
   seconds_to_deadline?: number;
   escalated?: boolean;
+}
+
+export interface AdminOrder extends Order {
+  organization: OrgRef | null;
+}
+
+export interface OrderFilters {
+  status?: string;
+  payment_method?: string;
+  customer_id?: string;
+}
+
+function orderQuery(f: OrderFilters): string {
+  const p = new URLSearchParams();
+  if (f.status) p.set("status", f.status);
+  if (f.payment_method) p.set("payment_method", f.payment_method);
+  if (f.customer_id) p.set("customer_id", f.customer_id.trim());
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+export function useAdminOrders(filters: OrderFilters) {
+  return useQuery({
+    queryKey: ["admin", "orders", filters] as const,
+    queryFn: () => api<AdminOrder[]>("GET", `/admin/orders${orderQuery(filters)}`),
+  });
+}
+
+/** Download the filtered order list as a CSV, with the bearer token. */
+export function exportOrdersCsv(filters: OrderFilters) {
+  return downloadFile(`/admin/orders.csv${orderQuery(filters)}`, "orders.csv");
+}
+
+/** Reopen a cancelled/lapsed order back to Awaiting payment (keeps its original prices). */
+export function useReopenOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => api<QueueOrder>("POST", `/admin/payments/${orderId}/reopen`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "orders"] });
+      queryClient.invalidateQueries({ queryKey: adminKeys.queue });
+    },
+  });
 }
 
 export interface AdminSettings {

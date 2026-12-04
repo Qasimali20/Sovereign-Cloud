@@ -6,6 +6,7 @@ import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import HelpOutlineOutlined from "@mui/icons-material/HelpOutlineOutlined";
 import HomeOutlined from "@mui/icons-material/HomeOutlined";
+import ListAltOutlined from "@mui/icons-material/ListAltOutlined";
 import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined";
 import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
 import TuneOutlined from "@mui/icons-material/TuneOutlined";
@@ -124,6 +125,7 @@ function Navigation() {
         <NavItem label="Billing" icon={ReceiptLongOutlined} to="/billing" />
         {me?.role === "admin" && <NavItem label="Organisation" icon={GroupsOutlined} to="/organisation" />}
         {(me?.is_platform_admin || me?.is_payment_reviewer) && <PaymentsNavItem />}
+        {me?.is_platform_admin && <NavItem label="Orders" icon={ListAltOutlined} to="/orders" />}
         {me?.is_platform_admin && <NavItem label="Billing settings" icon={TuneOutlined} to="/billing-settings" />}
         {me?.is_platform_admin && <CustomersNavItem />}
       </List>
