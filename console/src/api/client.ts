@@ -1,4 +1,8 @@
 // Fetch wrapper for the control plane: bearer token, JSON, readable errors, and sign-out on 401.
+//
+// The session token lives in sessionStorage, so each browser tab has its own login: signing out of one tab
+// does not touch the others, and you can be signed in as different users in different tabs. A new tab or a
+// browser restart starts signed out.
 
 const TOKEN_KEY = "tap.token";
 
@@ -14,21 +18,21 @@ export class ApiError extends Error {
 export const tokenStore = {
   get(): string | null {
     try {
-      return localStorage.getItem(TOKEN_KEY);
+      return sessionStorage.getItem(TOKEN_KEY);
     } catch {
       return null;
     }
   },
   set(token: string): void {
     try {
-      localStorage.setItem(TOKEN_KEY, token);
+      sessionStorage.setItem(TOKEN_KEY, token);
     } catch {
-      // Private mode: the session lasts until the tab closes.
+      // Storage unavailable (private mode / blocked): the session lives in memory until the tab closes.
     }
   },
   clear(): void {
     try {
-      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
     } catch {
       // nothing stored
     }
@@ -42,21 +46,21 @@ const PLAN_KEY = "tap.plan";
 export const planStore = {
   get(): string | null {
     try {
-      return localStorage.getItem(PLAN_KEY);
+      return sessionStorage.getItem(PLAN_KEY);
     } catch {
       return null;
     }
   },
   set(id: string): void {
     try {
-      localStorage.setItem(PLAN_KEY, id);
+      sessionStorage.setItem(PLAN_KEY, id);
     } catch {
       // Private mode: the hint is a nicety, not required.
     }
   },
   clear(): void {
     try {
-      localStorage.removeItem(PLAN_KEY);
+      sessionStorage.removeItem(PLAN_KEY);
     } catch {
       // nothing stored
     }
