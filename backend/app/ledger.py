@@ -75,12 +75,15 @@ PUBLIC_EMAIL_DOMAINS = frozenset({
 })
 
 
-def trial_key(email: str) -> str:
-    """The one-trial dedup key for an email: the full address for a public mailbox (one trial per person),
-    otherwise the domain (one trial per company)."""
+def trial_key(email: str, account_type: str = "business") -> str:
+    """The one-trial dedup key for an account. Individuals get one trial per person (the full email address),
+    as do business signups on a public/personal mailbox (where the "domain" is not a company). A business on
+    its own domain gets one trial per company (the domain)."""
     email = email.strip().lower()
     domain = email.split("@", 1)[1] if "@" in email else ""
-    return email if domain in PUBLIC_EMAIL_DOMAINS else domain
+    if account_type == "individual" or domain in PUBLIC_EMAIL_DOMAINS:
+        return email
+    return domain
 
 
 def has_trial(db: Session, *, email_domain: str = "", phone: str = "") -> bool:

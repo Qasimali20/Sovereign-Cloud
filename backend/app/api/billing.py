@@ -252,7 +252,8 @@ def activate(body: Activation, request: Request, admin: OrgAdmin, db: DB) -> dic
         org.customer_id = ids.next_customer_id(db)
     org.activation_status = "activated"
     settings = _settings(db)
-    ledger.grant_trial(db, org, settings, email_domain=ledger.trial_key(admin.email), phone=admin.phone)
+    ledger.grant_trial(db, org, settings,
+                       email_domain=ledger.trial_key(admin.email, org.account_type), phone=admin.phone)
     audit.record(db, request, admin, "account.activated", org.customer_id or org.slug,
                  organization_id=org.id, actor_type="customer", entity="organization", entity_id=org.customer_id)
     db.commit()
