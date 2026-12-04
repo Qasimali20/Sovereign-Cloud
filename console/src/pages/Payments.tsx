@@ -118,6 +118,13 @@ function ProofPanel({ order }: { order: QueueOrder }) {
         </Alert>
       )}
 
+      {order.duplicate_reference && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          This transaction reference also appears on another order. Check you are not crediting the same
+          payment twice.
+        </Alert>
+      )}
+
       <KeyValues
         items={[
           ["Payment method", order.payment_method === "bank_transfer" ? "Bank transfer" : "Pay order"],
@@ -162,6 +169,20 @@ function ProofPanel({ order }: { order: QueueOrder }) {
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
               Note: {proof.note}
             </Typography>
+          )}
+          {order.proofs && order.proofs.length > 1 && (
+            <>
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2, mb: 0.5 }}>
+                Earlier proofs on this order
+              </Typography>
+              <Stack sx={{ gap: 0.5 }}>
+                {order.proofs.slice(1).map((p) => (
+                  <Typography key={p.id} variant="body2" color="text.secondary">
+                    {rupees(p.amount_paisa / 100)} · ref {p.reference} · {p.status} · {dateTime(p.created_at)}
+                  </Typography>
+                ))}
+              </Stack>
+            </>
           )}
         </Box>
       ) : (

@@ -92,3 +92,30 @@ def test_manual_adjustment_credits_and_debits_with_guardrails(client: TestClient
     # An ordinary customer cannot adjust balances.
     assert client.post(f"/v1/admin/organizations/{org_id}/adjustment", headers=customer,
                        json={"amount_paisa": 10_000, "reason": "nope"}).status_code == 403
+
+
+def test_admin_orders_list_filter_and_csv(client: TestClient, tmc) -> None:
+    operator, _ = tmc
+    customer = _auth(client, _seed_customer(client, activated=True))
+    pid = _package_id(client, customer)
+    placed = client.post("/v1/billing/orders", headers=customer,
+                         json={"type": "standard", "payment_method": "bank_transfer", "package_id": pid})
+    assert placed.status_code in (200, 201), placed.text
+    number = placed.json()["order_number"]
+
+    rows = client.get("/v1/admin/orders", headers=operator).json()
+    assert any(o["order_number"] == number and o["organization"]["customer_id"] == "TMC-C-000001" for o in rows)
+
+    # Filter by status: awaiting_payment includes it, a different status does not.
+    assert any(o["order_number"] == number
+               for o in client.get("/v1/admin/orders?status=awaiting_payment", headers=operator).json())
+    assert client.get("/v1/admin/orders?status=balance_credited", headers=operator).json() == []
+
+    # CSV export is a text/csv attachment carrying the order.
+    csv_resp = client.get("/v1/admin/orders.csv", headers=operator)
+    assert csv_resp.status_code == 200
+    assert csv_resp.headers["content-type"].startswith("text/csv")
+    assert number in csv_resp.text and "order_number" in csv_resp.text
+
+    # Not for ordinary customers.
+    assert client.get("/v1/admin/orders", headers=customer).status_code == 403

@@ -5,15 +5,15 @@ provisioning live in app.billing and app.provisioning; these routes authenticate
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import app_settings, billing, order_status, provisioning
-from app.api.billing import order_view
+from app.api.billing import order_view, proof_view
 from app.api.resources import PlatformDep
 from app.db import now
 from app.deps import DB, PaymentReviewer
-from app.models import Order, Organization
+from app.models import Order, Organization, PaymentProof
 
 router = APIRouter(tags=["admin-payments"])
 
@@ -45,6 +45,10 @@ def _queue_view(db: Session, order: Order, settings) -> dict:
     org = db.get(Organization, order.organization_id)
     view = order_view(db, order, detail=True)
     view["organization"] = {"id": org.id, "name": org.name, "customer_id": org.customer_id} if org else None
+    # The full proof history (newest first), so a reviewer can see earlier attempts, not just the latest.
+    history = db.scalars(select(PaymentProof).where(PaymentProof.order_id == order.id)
+                         .order_by(PaymentProof.created_at.desc())).all()
+    view["proofs"] = [proof_view(p) for p in history]
     proof = view.get("proof")
     if proof:
         deadline = proof["created_at"] + settings.review_hours * 3600
@@ -52,6 +56,11 @@ def _queue_view(db: Session, order: Order, settings) -> dict:
         view["review_deadline"] = deadline
         view["seconds_to_deadline"] = int(deadline - now())
         view["escalated"] = now() >= escalate_at
+        # Flag a reference that also appears on another order (uploads block this, so it means legacy data).
+        dup = db.scalar(select(func.count()).select_from(PaymentProof)
+                        .join(Order, Order.id == PaymentProof.order_id)
+                        .where(PaymentProof.reference == proof["reference"], Order.id != order.id))
+        view["duplicate_reference"] = bool(dup)
     return view
 
 

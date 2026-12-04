@@ -4,12 +4,17 @@ hard-coded; these routes are how an operator sets them. The Settings screen uses
 still needs filling before the journey works end to end.
 """
 
-from fastapi import APIRouter, HTTPException, Request
+import csv
+import io
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import app_settings, audit, ledger, money
+from app.api.billing import order_view
 from app.db import now
 from app.deps import DB, PlatformAdmin
 from app.models import AppSettings, LedgerEntry, Order, Organization, Package
@@ -215,3 +220,56 @@ def adjust_balance(org_id: str, body: Adjustment, request: Request, operator: Pl
                  entity="organization", entity_id=org.id, amount_paisa=body.amount_paisa, reason=body.reason)
     db.commit()
     return customer_billing_view(db, org)
+
+
+# ------------------------------------------------------------------------------------------------------------
+# Orders: the platform-wide order list, with filters and CSV export
+# ------------------------------------------------------------------------------------------------------------
+
+ORDER_STATUSES = ("awaiting_payment", "under_review", "approved", "balance_credited", "rejected", "cancelled")
+PAYMENT_METHODS = ("bank_transfer", "pay_order")
+
+
+def _orders_query(status: str | None, payment_method: str | None, customer_id: str | None):
+    q = select(Order, Organization).join(Organization, Organization.id == Order.organization_id)
+    if status:
+        q = q.where(Order.status == status)
+    if payment_method:
+        q = q.where(Order.payment_method == payment_method)
+    if customer_id:
+        q = q.where(Organization.customer_id == customer_id)
+    return q.order_by(Order.created_at.desc())
+
+
+def admin_order_row(db: Session, order: Order, org: Organization) -> dict:
+    view = order_view(db, order)
+    view["organization"] = {"id": org.id, "name": org.name, "customer_id": org.customer_id}
+    return view
+
+
+@router.get("/admin/orders")
+def list_all_orders(operator: PlatformAdmin, db: DB, status: str | None = None,
+                    payment_method: str | None = None, customer_id: str | None = None,
+                    limit: int = 200) -> list[dict]:
+    """Every order across all customers, newest first, filterable by status, method and Customer ID."""
+    rows = db.execute(_orders_query(status, payment_method, customer_id).limit(min(max(limit, 1), 1000))).all()
+    return [admin_order_row(db, o, org) for o, org in rows]
+
+
+@router.get("/admin/orders.csv")
+def export_orders_csv(operator: PlatformAdmin, db: DB, status: str | None = None,
+                      payment_method: str | None = None, customer_id: str | None = None) -> Response:
+    """The same filtered order list as a CSV download."""
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["order_number", "customer_id", "organisation", "type", "payment_method", "status",
+                     "total_rupees", "net_rupees", "tax_rupees", "credit_rupees", "placed_utc"])
+    for order, org in db.execute(_orders_query(status, payment_method, customer_id)).all():
+        writer.writerow([
+            order.order_number, org.customer_id or "", org.name, order.type, order.payment_method, order.status,
+            f"{order.total_paisa / 100:.2f}", f"{order.net_paisa / 100:.2f}", f"{order.tax_paisa / 100:.2f}",
+            f"{order.credit_paisa / 100:.2f}",
+            datetime.fromtimestamp(order.created_at, UTC).isoformat(timespec="seconds"),
+        ])
+    return Response(content=buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=orders.csv"})
