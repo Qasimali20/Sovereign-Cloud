@@ -58,6 +58,23 @@ def record_usage(db: Session, org: Organization, *, amount_paisa: int, model_id:
                      tokens_in=tokens_in, tokens_out=tokens_out)
 
 
+# Free public mailbox providers: a shared address here is one person, not one company, so their trial is
+# keyed per individual (the full email) rather than per domain. A company domain is one trial per company.
+PUBLIC_EMAIL_DOMAINS = frozenset({
+    "gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "hotmail.com", "outlook.com", "live.com",
+    "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "zoho.com",
+    "mail.com", "yandex.com", "pm.me",
+})
+
+
+def trial_key(email: str) -> str:
+    """The one-trial dedup key for an email: the full address for a public mailbox (one trial per person),
+    otherwise the domain (one trial per company)."""
+    email = email.strip().lower()
+    domain = email.split("@", 1)[1] if "@" in email else ""
+    return email if domain in PUBLIC_EMAIL_DOMAINS else domain
+
+
 def has_trial(db: Session, *, email_domain: str = "", phone: str = "") -> bool:
     """A trial is one per company email domain or per verified individual phone."""
     clauses = []

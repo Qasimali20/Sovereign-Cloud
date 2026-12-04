@@ -13,11 +13,13 @@ import {
   MenuItem,
   Skeleton,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  Tabs,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -109,16 +111,24 @@ function DocButton({ url, filename, label }: { url: string; filename: string; la
 
 function Activation() {
   const activate = useActivate();
+  const { data: me } = useMe();
+  const verified = me?.email_verified ?? true;
   const [form, setForm] = useState({ legal_name: "", billing_address: "", city: "", ntn: "", strn: "" });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
-  const ready = form.legal_name.trim() && form.billing_address.trim() && form.city.trim();
+  const ready = verified && form.legal_name.trim() && form.billing_address.trim() && form.city.trim();
 
   return (
     <Panel
       title="Activate your account"
       subtitle="Confirm your billing details to activate. You will receive a free trial credit to start."
     >
+      {!verified && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Verify your email first. Check your inbox for the verification link, then come back to activate and
+          start buying.
+        </Alert>
+      )}
       {activate.isError && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {errorText(activate.error)}
@@ -208,6 +218,22 @@ function StatTile({ label, value, hint }: { label: string; value: string; hint?:
   );
 }
 
+/** A span of days rendered in human terms: "20 days", "1 month 15 days", "1 year 2 months". */
+function daysToDuration(daysFloat: number): string {
+  const total = Math.max(0, Math.round(daysFloat));
+  if (total < 30) return `${total} day${total === 1 ? "" : "s"}`;
+  let months = Math.floor(total / 30);
+  const days = total % 30;
+  const years = Math.floor(months / 12);
+  months = months % 12;
+  const parts: string[] = [];
+  if (years) parts.push(`${years} year${years === 1 ? "" : "s"}`);
+  if (months) parts.push(`${months} month${months === 1 ? "" : "s"}`);
+  // Keep it short: show trailing days only when the span is under a year.
+  if (days && !years) parts.push(`${days} day${days === 1 ? "" : "s"}`);
+  return parts.join(" ");
+}
+
 function SpendTable({ title, rows, keyLabel }: { title: string; rows: UsageLine[]; keyLabel: string }) {
   if (rows.length === 0) return null;
   return (
@@ -287,6 +313,17 @@ function AlertThresholdSetter({ usage }: { usage: PrepaidUsage }) {
   );
 }
 
+/** The low-balance alert, shown above the tabs so it stays visible whichever tab is open. */
+function UsageAlertBanner() {
+  const { data: usage } = useBalanceUsage();
+  if (!usage || usage.alert_level === "ok") return null;
+  return (
+    <Alert severity={ALERT_SEVERITY[usage.alert_level]} sx={{ mb: 2 }}>
+      {ALERT_MESSAGE[usage.alert_level]}
+    </Alert>
+  );
+}
+
 function UsageDashboard() {
   const { data: usage, isLoading, isError, error } = useBalanceUsage();
   const { data: me } = useMe();
@@ -316,11 +353,6 @@ function UsageDashboard() {
 
   return (
     <>
-      {usage.alert_level !== "ok" && (
-        <Alert severity={ALERT_SEVERITY[usage.alert_level]} sx={{ mb: 2 }}>
-          {ALERT_MESSAGE[usage.alert_level]}
-        </Alert>
-      )}
       <Panel title="Usage" subtitle={`Spend over the last ${usage.window_days} days.`}>
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 4 }}>
@@ -328,8 +360,8 @@ function UsageDashboard() {
           </Grid>
           <Grid size={{ xs: 12, sm: 4 }}>
             <StatTile
-              label="Estimated days left"
-              value={usage.days_left === null ? "—" : `${usage.days_left} days`}
+              label="Estimated time left"
+              value={usage.days_left === null ? "—" : daysToDuration(usage.days_left)}
               hint={usage.days_left === null ? "No recent usage" : "At the current daily burn"}
             />
           </Grid>
@@ -794,13 +826,15 @@ export function Account() {
   const { data: summary } = useBillingSummary();
   const { data: packages } = usePackages();
   const { data: orders } = useOrders();
+  const [tab, setTab] = useState(0);
 
   if (!summary) return <Loading />;
 
   const activated = summary.activation_status === "activated";
+  const orderList = orders ?? [];
   // The single order that needs the customer's attention: awaiting payment (new) or returned (rejected).
-  const pending = (orders ?? []).find((o) => o.status === "awaiting_payment" || o.status === "rejected");
-  const underReview = (orders ?? []).find((o) => o.status === "under_review");
+  const pending = orderList.find((o) => o.status === "awaiting_payment" || o.status === "rejected");
+  const underReview = orderList.find((o) => o.status === "under_review");
 
   return (
     <>
@@ -825,11 +859,30 @@ export function Account() {
       ) : (
         <>
           <BalanceCard balance={summary.balance} customerId={summary.customer_id} />
+          <UsageAlertBanner />
           {pending && <PendingPayment order={pending} pay={summary.pay_instructions} />}
           {underReview && !pending && <UnderReviewNotice order={underReview} />}
-          <UsageDashboard />
-          <AddCredit packages={packages ?? []} />
-          <OrdersTable orders={orders ?? []} />
+
+          <Tabs
+            value={tab}
+            onChange={(_, v: number) => setTab(v)}
+            sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}
+          >
+            <Tab label="Add credit" />
+            <Tab label="Usage" />
+            <Tab label={`Orders${orderList.length ? ` (${orderList.length})` : ""}`} />
+          </Tabs>
+
+          {tab === 0 && <AddCredit packages={packages ?? []} />}
+          {tab === 1 && <UsageDashboard />}
+          {tab === 2 &&
+            (orderList.length > 0 ? (
+              <OrdersTable orders={orderList} />
+            ) : (
+              <Panel title="Orders">
+                <Typography color="text.secondary">No orders yet. Add credit to place your first order.</Typography>
+              </Panel>
+            ))}
         </>
       )}
     </>

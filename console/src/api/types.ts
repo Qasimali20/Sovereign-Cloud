@@ -9,6 +9,7 @@ export interface User {
   email: string;
   name: string;
   role: string;
+  email_verified: boolean;
   is_platform_admin: boolean;
   /** TMC staff who may work the payment-verification queue (may be set without full platform admin). */
   is_payment_reviewer?: boolean;
