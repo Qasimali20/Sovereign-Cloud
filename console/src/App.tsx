@@ -5,6 +5,7 @@ import { useMe } from "./api/hooks";
 import { ConsoleLayout } from "./components/ConsoleLayout";
 import { ForcedPasswordChange } from "./components/Password";
 import { Loading, PageHeader } from "./components/ui";
+import { AcceptInvite } from "./pages/AcceptInvite";
 import { Account } from "./pages/Account";
 import { Landing } from "./pages/Landing";
 import { Billing } from "./pages/Billing";
@@ -57,6 +58,7 @@ export function App() {
       <Route path="/login" element={tokenStore.get() ? <Navigate to="/" replace /> : <Login />} />
       <Route path="/signup" element={tokenStore.get() ? <Navigate to="/" replace /> : <Signup />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/accept-invite" element={<AcceptInvite />} />
       <Route element={<Console />}>
         <Route index element={<Home />} />
         <Route path="products" element={<AllProducts />} />

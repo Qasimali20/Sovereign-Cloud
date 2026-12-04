@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     # by client address and by email.
     email_provider: str = "stub"
     signup_attempts_per_hour: int = 10
+    # How long a colleague invitation link stays valid.
+    invitation_ttl_days: int = 14
 
     # Where customer uploads (payment proofs, WHT certificates) are kept. "local" writes under storage_dir;
     # the interface is small so an object-store provider can replace it without touching the billing code.
