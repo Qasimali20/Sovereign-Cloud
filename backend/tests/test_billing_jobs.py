@@ -81,7 +81,8 @@ def test_sweep_runs_all_jobs() -> None:
     org = _org(db)
     _order(db, org, order_status.AWAITING_PAYMENT, expires_at=now() - 10)
     result = billing_jobs.sweep(db)
-    assert result == {"lapsed": 1, "escalated": 0, "trials_expired": 0, "balance_alerts": 0}
+    assert result == {"lapsed": 1, "lapse_reminders": 0, "escalated": 0, "trials_expired": 0,
+                      "trial_sales_alerts": 0, "balance_alerts": 0}
 
 
 def _admin(db: Session, org: Organization) -> User:
@@ -121,3 +122,37 @@ def test_low_balance_alerts_fire_once_per_crossing_and_rearm() -> None:
     ledger.record_usage(db, org, amount_paisa=200_000)  # dips again → alerts again
     assert billing_jobs.low_balance_alerts(db) == 1
     assert _notes(db, admin.id) == 3
+
+
+def test_lapse_reminder_fires_once_before_lapse() -> None:
+    db = _session()
+    org = _org(db)
+    _order(db, org, order_status.AWAITING_PAYMENT, expires_at=now() + 3600)  # within the 6h reminder window
+    later = _order(db, org, order_status.AWAITING_PAYMENT, expires_at=now() + 20 * 3600,
+                   number="TMC-2026-000002")  # outside it
+    assert billing_jobs.remind_unpaid_orders(db) == 1
+    assert billing_jobs.remind_unpaid_orders(db) == 0  # reminded only once
+    assert later.status == order_status.AWAITING_PAYMENT
+
+    # A proof on an order inside the window suppresses the reminder.
+    db.add(PaymentProof(order_id=later.id, method="bank_transfer", amount_paisa=500_000, reference="TXN-1"))
+    later.expires_at = now() + 3600
+    db.flush()
+    assert billing_jobs.remind_unpaid_orders(db) == 0
+
+
+def test_trial_sales_alerts_half_used_and_expiring_fire_once() -> None:
+    db = _session()
+    staff_org = Organization(name="TMC", slug="tmc")
+    db.add(staff_org)
+    db.flush()
+    db.add(User(organization_id=staff_org.id, email="ops@tmc", name="Ops", password_hash="x",
+                is_platform_admin=True))
+    org = _org(db)
+    db.add(TrialGrant(organization_id=org.id, email_domain="acme.com", expires_at=now() + 12 * 3600))
+    ledger.add_entry(db, org, ledger.TRIAL, 50_000, expires_at=now() + 12 * 3600)
+    ledger.record_usage(db, org, amount_paisa=30_000)  # over half the Rs 500 trial used
+    db.flush()
+
+    assert billing_jobs.trial_sales_alerts(db) == 2  # half-used + expiring-within-a-day
+    assert billing_jobs.trial_sales_alerts(db) == 0  # each alert only once
