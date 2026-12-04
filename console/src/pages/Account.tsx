@@ -56,6 +56,7 @@ import { useCatalog, useMe } from "../api/hooks";
 import { BrandedLoader, useSlowPending } from "../components/BrandedLoader";
 import { KeyValues, Loading, PageHeader, Panel } from "../components/ui";
 import { dateTime, relativeTime, rupees } from "../format";
+import { useCountUp, usePrefersReducedMotion } from "../motion";
 import { brand } from "../theme";
 
 type PaymentMethod = "bank_transfer" | "pay_order";
@@ -77,6 +78,53 @@ function OrderStatusChip({ status }: { status: OrderStatus }) {
       label={ORDER_STATUS_LABEL[status]}
       sx={{ bgcolor: s.bg, color: s.color, border: `1px solid ${s.color}33`, fontWeight: 600 }}
     />
+  );
+}
+
+// The happy-path stages of a prepaid order; the progress bar fills to the current one.
+const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
+  { key: "awaiting_payment", label: "Placed" },
+  { key: "under_review", label: "In review" },
+  { key: "approved", label: "Approved" },
+  { key: "balance_credited", label: "Credited" },
+];
+
+/** A compact four-step timeline for an order on the happy path. The fill animates to the current stage when
+ * the status advances (e.g. payment accepted), and holds still under "reduce motion". */
+function OrderProgress({ status }: { status: OrderStatus }) {
+  const reduced = usePrefersReducedMotion();
+  const index = ORDER_STAGES.findIndex((s) => s.key === status);
+  if (index < 0) return null; // rejected / cancelled are off the happy path
+  const fill = ORDER_STAGES.length > 1 ? (index / (ORDER_STAGES.length - 1)) * 100 : 0;
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Box sx={{ position: "relative", height: 4, mx: 0.5, mb: 1 }}>
+        <Box sx={{ position: "absolute", inset: 0, borderRadius: 2, bgcolor: brand.muted }} />
+        <Box
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            height: 4,
+            borderRadius: 2,
+            bgcolor: brand.green,
+            width: `${fill}%`,
+            transition: reduced ? "none" : "width 600ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+        />
+      </Box>
+      <Stack direction="row" sx={{ justifyContent: "space-between" }}>
+        {ORDER_STAGES.map((s, i) => (
+          <Typography
+            key={s.key}
+            variant="caption"
+            sx={{ color: i <= index ? brand.okText : "text.secondary", fontWeight: i === index ? 700 : 500 }}
+          >
+            {s.label}
+          </Typography>
+        ))}
+      </Stack>
+    </Box>
   );
 }
 
@@ -167,7 +215,11 @@ function Activation() {
 // Balance + pending payment
 // ------------------------------------------------------------------------------------------------------------
 
-function BalanceCard({ balance, customerId }: { balance: string; customerId: string | null }) {
+function BalanceCard({ balance, balancePaisa, customerId }: { balance: string; balancePaisa: number; customerId: string | null }) {
+  // Count up to the new balance when it changes (e.g. a top-up is credited). While animating we format the
+  // in-between value ourselves; once settled we show the server's exact string so the format always matches.
+  const animated = useCountUp(balancePaisa);
+  const settled = Math.round(animated) === balancePaisa;
   return (
     <Card sx={{ bgcolor: brand.hero, color: brand.heroText, border: "none", mb: 2 }}>
       <CardContent sx={{ p: 3 }}>
@@ -175,7 +227,9 @@ function BalanceCard({ balance, customerId }: { balance: string; customerId: str
           <AccountBalanceWalletOutlined fontSize="small" />
           <Typography variant="body2">Prepaid balance</Typography>
         </Stack>
-        <Typography sx={{ fontSize: 40, fontWeight: 700, color: brand.green }}>{balance}</Typography>
+        <Typography sx={{ fontSize: 40, fontWeight: 700, color: brand.green }} aria-live="polite">
+          {settled ? balance : rupees(animated / 100)}
+        </Typography>
         <Typography variant="body2" sx={{ color: brand.heroSubtle }}>
           Customer ID {customerId ?? "—"} · usage is drawn from this balance as you go.
         </Typography>
@@ -578,6 +632,7 @@ function PendingPayment({ order, pay }: { order: Order; pay: PayInstructions }) 
           </Stack>
         </Box>
       )}
+      <OrderProgress status={order.status} />
       <ProofForm order={order} />
     </Panel>
   );
@@ -595,6 +650,7 @@ function UnderReviewNotice({ order }: { order: Order }) {
           </Typography>
         </Box>
       </Stack>
+      <OrderProgress status={order.status} />
     </Panel>
   );
 }
@@ -906,7 +962,7 @@ export function Account() {
         </>
       ) : (
         <>
-          <BalanceCard balance={summary.balance} customerId={summary.customer_id} />
+          <BalanceCard balance={summary.balance} balancePaisa={summary.balance_paisa} customerId={summary.customer_id} />
           <UsageAlertBanner />
           {pending && <PendingPayment order={pending} pay={summary.pay_instructions} />}
           {underReview && !pending && <UnderReviewNotice order={underReview} />}
