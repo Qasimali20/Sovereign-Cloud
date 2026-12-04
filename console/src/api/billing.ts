@@ -23,6 +23,12 @@ export interface BillingSummary {
   activation_status: "registered" | "activated" | string;
   balance_paisa: number;
   balance: string;
+  /** Low-balance severity for the balance vs the customer's threshold. */
+  alert_level: AlertLevel;
+  /** How many of this customer's orders are awaiting payment review. */
+  orders_under_review: number;
+  /** When the free trial runs out, while unspent trial credit remains; null otherwise. Epoch seconds. */
+  trial_expires_at: number | null;
   tax_rate: number;
   pay_instructions: PayInstructions;
 }
