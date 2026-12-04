@@ -54,7 +54,7 @@ def create_request(body: NewRequest, request: Request, user: CurrentUser, db: DB
     webhook = request.app.state.settings.notify_webhook
     if webhook:
         note = f": {item.message[:300]}" if item.message else ""
-        text = f"TMC Cloud access request: {user.organization.name} ({user.email}) wants {body.service}{note}"
+        text = f"TAP access request: {user.organization.name} ({user.email}) wants {body.service}{note}"
         background.add_task(notify, webhook, text)
     return view(item)
 

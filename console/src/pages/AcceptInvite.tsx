@@ -25,7 +25,7 @@ function HeroPanel() {
         <TmcLogo inverse height={28} />
       </Box>
       <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1.15, maxWidth: 460 }}>
-        Join your team on TMC Cloud.
+        Join your team on TAP.
       </Typography>
       <Typography sx={{ mt: 2, color: brand.heroMuted, maxWidth: 420 }}>
         You're joining your company's existing account, so you share the same Customer ID, balance and

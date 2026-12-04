@@ -345,7 +345,7 @@ function Footer() {
       <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", gap: 2 }}>
         <TmcLogo height={22} />
         <Typography variant="caption" color="text.secondary">
-          TAP — the TMC Agent Platform. Sovereign cloud, billed in PKR.
+          TAP — the TMC Agent Platform. Billed in PKR.
         </Typography>
         <Stack direction="row" sx={{ gap: 2 }}>
           <Link component={RouterLink} to="/login" underline="hover" variant="body2">

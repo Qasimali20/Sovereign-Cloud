@@ -99,7 +99,7 @@ def _check_capacity(db: Session, platform: Platform, vcpu: float, memory_gb: flo
     if short:
         available = (f"{free['vcpu']:g} vCPU, {free['memory_gb']:g} GB of memory and "
                      f"{free['storage_gb']:g} GB of storage are available")
-        raise HTTPException(409, f"Not enough capacity on TMC Cloud right now ({', '.join(short)}): {available}. "
+        raise HTTPException(409, f"Not enough capacity on TAP right now ({', '.join(short)}): {available}. "
                                  "Choose a smaller size, stop something you are not using, or contact support.")
 
 
