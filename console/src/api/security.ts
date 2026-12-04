@@ -2,30 +2,53 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "./client";
+import { api, downloadFile } from "./client";
 import { notificationsKey } from "./notifications";
 import type { AccessRequest, AuditEvent } from "./types";
 
 export type AuditScope = "org" | "admin";
 
+/** Narrow the trail: `action` matches by prefix (e.g. "user"), `actor` by substring of the login. */
+export interface AuditFilters {
+  action?: string;
+  actor?: string;
+}
+
 const PAGE = 50;
 
 export const securityKeys = {
-  audit: (scope: AuditScope) => ["audit", scope] as const,
+  audit: (scope: AuditScope, filters: AuditFilters) => ["audit", scope, filters] as const,
   myRequests: ["access-requests", "mine"] as const,
   queue: ["access-requests", "queue"] as const,
 };
 
+function auditParams(filters: AuditFilters): string {
+  const p = new URLSearchParams();
+  if (filters.action) p.set("action", filters.action);
+  if (filters.actor) p.set("actor", filters.actor.trim());
+  const s = p.toString();
+  return s ? `&${s}` : "";
+}
+
 /** Newest first, paged by id: each page asks for events older than the last one already shown. */
-export function useAudit(scope: AuditScope, enabled = true) {
+export function useAudit(scope: AuditScope, filters: AuditFilters = {}, enabled = true) {
   return useInfiniteQuery({
-    queryKey: securityKeys.audit(scope),
+    queryKey: securityKeys.audit(scope, filters),
     queryFn: ({ pageParam }) =>
-      api<AuditEvent[]>("GET", `/${scope}/audit?limit=${PAGE}${pageParam ? `&before=${pageParam}` : ""}`),
+      api<AuditEvent[]>(
+        "GET",
+        `/${scope}/audit?limit=${PAGE}${pageParam ? `&before=${pageParam}` : ""}${auditParams(filters)}`,
+      ),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.length === PAGE ? last.at(-1)?.id : undefined),
     enabled,
   });
+}
+
+/** Download the filtered trail as a CSV, with the bearer token. */
+export function exportAuditCsv(scope: AuditScope, filters: AuditFilters) {
+  const q = auditParams(filters).replace(/^&/, "?");
+  return downloadFile(`/${scope}/audit.csv${q}`, "audit.csv");
 }
 
 /** Your organisation's requests; used to show "Requested" on product pages. */
