@@ -88,9 +88,14 @@ export function Login() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            sx={{ mb: 3 }}
+            sx={{ mb: 1 }}
             size="medium"
           />
+          <Box sx={{ mb: 3, textAlign: "right" }}>
+            <Link component={RouterLink} to="/forgot-password" underline="hover" variant="body2">
+              Forgot password?
+            </Link>
+          </Box>
           <Button type="submit" variant="contained" fullWidth size="large" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </Button>

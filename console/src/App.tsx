@@ -25,6 +25,7 @@ import { Home } from "./pages/Home";
 import { LlmCreate, LlmDetail, LlmList } from "./pages/Llm";
 import { Login } from "./pages/Login";
 import { Organisation } from "./pages/Organisation";
+import { ForgotPassword, ResetPassword } from "./pages/PasswordReset";
 import { Payments } from "./pages/Payments";
 import { AllProducts, ProductPage } from "./pages/Products";
 import { Signup } from "./pages/Signup";
@@ -61,6 +62,8 @@ export function App() {
       <Route path="/signup" element={tokenStore.get() ? <Navigate to="/" replace /> : <Signup />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/accept-invite" element={<AcceptInvite />} />
+      <Route path="/forgot-password" element={tokenStore.get() ? <Navigate to="/" replace /> : <ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<Console />}>
         <Route index element={<Home />} />
         <Route path="products" element={<AllProducts />} />

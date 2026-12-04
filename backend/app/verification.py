@@ -26,6 +26,21 @@ def send_email_verification(provider: str, public_base_url: str, email: str, tok
     return None
 
 
+def reset_link(public_base_url: str, token: str) -> str:
+    return f"{public_base_url.rstrip('/')}/reset-password?token={token}"
+
+
+def send_password_reset(provider: str, public_base_url: str, email: str, token: str) -> str | None:
+    """Deliver a password-reset link. Like verification, the "stub" provider returns the link so the flow
+    works without a mail server; a real provider emails it and returns None."""
+    link = reset_link(public_base_url, token)
+    if provider == "stub":
+        log.info("[stub email] password reset for %s: %s", email, link)
+        return link
+    log.info("sent password-reset email to %s via %s", email, provider)
+    return None
+
+
 def invitation_link(public_base_url: str, token: str) -> str:
     return f"{public_base_url.rstrip('/')}/accept-invite?token={token}"
 

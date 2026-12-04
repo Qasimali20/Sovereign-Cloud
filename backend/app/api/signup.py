@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app import audit, ids, passwords, verification
 from app.api.accounts import namespace_for, validate_login
 from app.api.auth import user_view
+from app.db import now
 from app.deps import DB
 from app.models import Organization, Project, User
 from app.security import hash_password, issue_purpose_token, issue_token, read_purpose_token
@@ -29,6 +30,8 @@ router = APIRouter(tags=["signup"])
 
 VERIFY_EMAIL = "verify_email"
 VERIFY_LIFETIME_MINUTES = 24 * 60
+RESET_PASSWORD = "reset_password"
+RESET_LIFETIME_MINUTES = 60
 _NON_SLUG = re.compile(r"[^a-z0-9]+")
 
 
@@ -44,6 +47,15 @@ class SignupBody(BaseModel):
 
 class VerifyBody(BaseModel):
     token: str = Field(min_length=1, max_length=4096)
+
+
+class ForgotBody(BaseModel):
+    email: str = Field(max_length=254)
+
+
+class ResetBody(BaseModel):
+    token: str = Field(min_length=1, max_length=4096)
+    password: str = Field(max_length=256)
 
 
 def _unique_slug(db: Session, base: str) -> str:
@@ -112,6 +124,46 @@ def verify_email(body: VerifyBody, request: Request, db: DB) -> dict:
         user.email_verified = True
         audit.record(db, request, user, "account.email_verified", user.email)
         db.commit()
+    token = issue_token(settings.secret_key, user.id, user.organization_id, settings.jwt_lifetime_minutes)
+    return {"access_token": token, "token_type": "bearer",
+            "expires_in": settings.jwt_lifetime_minutes * 60, "user": user_view(user)}
+
+
+@router.post("/auth/forgot-password")
+def forgot_password(body: ForgotBody, request: Request, db: DB) -> dict:
+    """Start a self-service password reset. Always reports success, whether or not the email is registered,
+    so this cannot be used to discover which addresses have accounts. Rate-limited like signup."""
+    email = body.email.strip().lower()
+    _rate_limit(request, email)
+    settings = request.app.state.settings
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    link = None
+    if user is not None:
+        token = issue_purpose_token(settings.secret_key, user.id, RESET_PASSWORD, RESET_LIFETIME_MINUTES)
+        link = verification.send_password_reset(settings.email_provider, settings.public_base_url, email, token)
+        audit.record(db, request, user, "account.password_reset_requested", user.email)
+        db.commit()
+    # `reset_link` is present only with the dev "stub" provider; a real provider emails it and returns None.
+    return {"reset_requested": True, "reset_link": link}
+
+
+@router.post("/auth/reset-password")
+def reset_password(body: ResetBody, request: Request, db: DB) -> dict:
+    """Complete a reset with a valid token: set the new password and sign out every existing session
+    (password_changed_at advances, so tokens issued earlier stop working), then hand back a fresh session."""
+    settings = request.app.state.settings
+    user_id = read_purpose_token(settings.secret_key, body.token, RESET_PASSWORD)
+    user = db.get(User, user_id) if user_id else None
+    if user is None:
+        raise HTTPException(400, "This reset link is invalid or has expired. Request a new one.")
+    passwords.check(body.password, login=user.email, organization=user.organization.name)
+    user.password_hash = hash_password(body.password)
+    user.must_change_password = False
+    user.password_changed_at = now()
+    # A reset also confirms control of the inbox, so an unverified account becomes verified.
+    user.email_verified = True
+    audit.record(db, request, user, "account.password_reset", user.email)
+    db.commit()
     token = issue_token(settings.secret_key, user.id, user.organization_id, settings.jwt_lifetime_minutes)
     return {"access_token": token, "token_type": "bearer",
             "expires_in": settings.jwt_lifetime_minutes * 60, "user": user_view(user)}

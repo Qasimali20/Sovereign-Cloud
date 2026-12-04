@@ -30,6 +30,20 @@ export function verifyEmail(token: string): Promise<LoginResponse> {
   return api<LoginResponse>("POST", "/verify-email", { token });
 }
 
+export interface ForgotResult {
+  reset_requested: boolean;
+  /** Present only with the dev "stub" email provider; a real provider emails the link instead. */
+  reset_link: string | null;
+}
+
+export function forgotPassword(email: string): Promise<ForgotResult> {
+  return api<ForgotResult>("POST", "/auth/forgot-password", { email });
+}
+
+export function resetPassword(token: string, password: string): Promise<LoginResponse> {
+  return api<LoginResponse>("POST", "/auth/reset-password", { token, password });
+}
+
 /** The verification token out of a link, whichever host it points at (the dev stub uses the API base URL). */
 export function tokenFromLink(link: string): string {
   return link.split("token=", 2)[1] ?? "";

@@ -62,3 +62,37 @@ def test_weak_password_is_refused(client: TestClient) -> None:
 
 def test_bad_verification_token_is_refused(client: TestClient) -> None:
     assert client.post("/v1/verify-email", json={"token": "not-a-real-token"}).status_code == 400
+
+
+NEW_PASSWORD = "Str0ng-Reset-Pass!2026"
+
+
+def test_forgot_and_reset_password_round_trip(client: TestClient) -> None:
+    client.post("/v1/signup", json=GOOD)
+
+    # Forgot: the dev stub returns the reset link so the flow works without a mail server.
+    forgot = client.post("/v1/auth/forgot-password", json={"email": "owner@dana.test"})
+    assert forgot.status_code == 200 and forgot.json()["reset_requested"] is True
+    link = forgot.json()["reset_link"]
+    assert link and "reset-password?token=" in link
+    token = link.split("token=", 1)[1]
+
+    # Reset sets the new password and hands back a working session.
+    reset = client.post("/v1/auth/reset-password", json={"token": token, "password": NEW_PASSWORD})
+    assert reset.status_code == 200, reset.text
+    assert reset.json()["user"]["email"] == "owner@dana.test"
+
+    # Old password no longer works; the new one does.
+    assert client.post("/v1/auth/login", json={"email": "owner@dana.test", "password": PASSWORD}).status_code == 401
+    assert client.post("/v1/auth/login", json={"email": "owner@dana.test", "password": NEW_PASSWORD}).status_code == 200
+
+
+def test_forgot_password_hides_whether_email_exists(client: TestClient) -> None:
+    r = client.post("/v1/auth/forgot-password", json={"email": "nobody@nowhere.test"})
+    assert r.status_code == 200 and r.json()["reset_requested"] is True
+    assert r.json()["reset_link"] is None  # no account, so no link is minted
+
+
+def test_bad_reset_token_is_refused(client: TestClient) -> None:
+    r = client.post("/v1/auth/reset-password", json={"token": "not-a-real-token", "password": NEW_PASSWORD})
+    assert r.status_code == 400
