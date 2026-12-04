@@ -54,6 +54,7 @@ import {
 } from "../api/billing";
 import { useCatalog, useMe } from "../api/hooks";
 import { BrandedLoader, useSlowPending } from "../components/BrandedLoader";
+import { PaymentQr, transferPayload } from "../components/PaymentQr";
 import { KeyValues, Loading, PageHeader, Panel } from "../components/ui";
 import { dateTime, relativeTime, rupees } from "../format";
 import { useCountUp, usePrefersReducedMotion } from "../motion";
@@ -601,14 +602,27 @@ function PendingPayment({ order, pay }: { order: Order; pay: PayInstructions }) 
           <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>
             {bank ? "Transfer to" : "Make the pay order payable to"}
           </Typography>
-          <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 5, rowGap: 1.5 }}>
+          <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "flex-start", columnGap: 5, rowGap: 1.5 }}>
             {bank ? (
               <>
-                <PayDetail label="Account title" value={pay.bank_account_title} />
-                <PayDetail label="Bank" value={pay.bank_name} />
-                <PayDetail label="Branch" value={pay.bank_branch} />
-                <PayDetail label="Account number" value={pay.bank_account_number} />
-                <PayDetail label="IBAN" value={pay.bank_iban} />
+                <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 5, rowGap: 1.5, flex: 1, minWidth: 220 }}>
+                  <PayDetail label="Account title" value={pay.bank_account_title} />
+                  <PayDetail label="Bank" value={pay.bank_name} />
+                  <PayDetail label="Branch" value={pay.bank_branch} />
+                  <PayDetail label="Account number" value={pay.bank_account_number} />
+                  <PayDetail label="IBAN" value={pay.bank_iban} />
+                </Stack>
+                {pay.bank_iban && (
+                  <PaymentQr
+                    payload={transferPayload({
+                      accountTitle: pay.bank_account_title,
+                      bank: pay.bank_name,
+                      iban: pay.bank_iban,
+                      amountRupees: order.total_paisa / 100,
+                      reference: order.order_number,
+                    })}
+                  />
+                )}
               </>
             ) : (
               <>
