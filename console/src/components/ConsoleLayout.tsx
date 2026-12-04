@@ -57,7 +57,7 @@ import { TmcLogo } from "./Brand";
 import { NotificationsBell } from "./NotificationsBell";
 import { ThemeToggle } from "./ThemeToggle";
 import { ChangePasswordDialog } from "./Password";
-import { Loading } from "./ui";
+import { BrandedLoader } from "./BrandedLoader";
 
 const DRAWER = 256;
 
@@ -387,7 +387,7 @@ export function ConsoleLayout() {
       <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 4 }, pt: 10, pb: 6 }}>
         <Box sx={{ maxWidth: 1180, mx: "auto" }}>
           <ActivationBanner />
-          {project ? <Outlet /> : <Loading />}
+          {project ? <Outlet /> : <BrandedLoader variant="fullscreen" message="Loading your console…" />}
         </Box>
       </Box>
     </Box>

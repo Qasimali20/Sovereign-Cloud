@@ -51,6 +51,7 @@ import {
   useUploadProofFiles,
 } from "../api/billing";
 import { useCatalog, useMe } from "../api/hooks";
+import { BrandedLoader, useSlowPending } from "../components/BrandedLoader";
 import { KeyValues, Loading, PageHeader, Panel } from "../components/ui";
 import { dateTime, relativeTime, rupees } from "../format";
 import { brand } from "../theme";
@@ -357,6 +358,7 @@ function ProofForm({ order }: { order: Order }) {
     setForm((f) => ({ ...f, [k]: e.target.value }));
   const amountPaisa = Math.round(Number(form.amount) * 100);
   const ready = form.reference.trim() && amountPaisa > 0;
+  const slowSubmit = useSlowPending(upload.isPending);
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files ? Array.from(e.target.files) : [];
@@ -432,6 +434,7 @@ function ProofForm({ order }: { order: Order }) {
       >
         {upload.isPending ? "Submitting…" : "I have paid — submit for review"}
       </Button>
+      {slowSubmit && <BrandedLoader variant="fullscreen" message="Submitting your payment…" />}
     </Box>
   );
 }
@@ -664,6 +667,7 @@ function CustomCalculator({ method, onBuy, busy }: { method: PaymentMethod; onBu
 
 function AddCredit({ packages }: { packages: Package[] }) {
   const place = usePlaceOrder();
+  const slowPlace = useSlowPending(place.isPending);
   const [method, setMethod] = useState<PaymentMethod>("bank_transfer");
   // A package chosen on the public pricing page (via /signup?plan=) is highlighted here, then forgotten.
   const [plan] = useState(() => planStore.get());
@@ -717,6 +721,7 @@ function AddCredit({ packages }: { packages: Package[] }) {
         busy={place.isPending}
         onBuy={(lines) => place.mutate({ type: "custom", payment_method: method, lines })}
       />
+      {slowPlace && <BrandedLoader variant="fullscreen" message="Placing your order…" />}
     </>
   );
 }

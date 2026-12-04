@@ -2,9 +2,10 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { tokenStore } from "./api/client";
 import { useMe } from "./api/hooks";
+import { BrandedLoader } from "./components/BrandedLoader";
 import { ConsoleLayout } from "./components/ConsoleLayout";
 import { ForcedPasswordChange } from "./components/Password";
-import { Loading, PageHeader } from "./components/ui";
+import { PageHeader } from "./components/ui";
 import { AcceptInvite } from "./pages/AcceptInvite";
 import { Account } from "./pages/Account";
 import { Landing } from "./pages/Landing";
@@ -33,7 +34,7 @@ import { ProjectProvider } from "./project";
 function SignedIn() {
   const { data: me } = useMe();
   // A password chosen by an administrator must be replaced before anything else is shown.
-  if (!me) return <Loading />;
+  if (!me) return <BrandedLoader variant="fullscreen" message="Loading your console…" />;
   if (me.must_change_password) return <ForcedPasswordChange onDone={() => window.location.assign("/")} />;
   return (
     <ProjectProvider>
