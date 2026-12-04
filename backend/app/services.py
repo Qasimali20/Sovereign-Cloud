@@ -266,6 +266,19 @@ def set_running(db: Session, platform: Platform, resource: Resource, running: bo
     return resource
 
 
+def rotate_api_key(db: Session, platform: Platform, resource: Resource) -> str:
+    """Issue a fresh API key for a model endpoint. The previous key stops working immediately (it is looked
+    up by hash, and the hash is replaced). Returns the new key so the caller can show it once; it also stays
+    re-viewable on the endpoint's detail, like the original. LLM endpoints only."""
+    if resource.kind != "llm":
+        raise HTTPException(400, "Only model endpoints have an API key.")
+    key = new_api_key()
+    resource.api_key_hash = api_key_digest(key)
+    resource.api_key_encrypted = platform.keybox.seal(key)
+    db.commit()
+    return key
+
+
 def delete(db: Session, platform: Platform, resource: Resource) -> None:
     orch = platform.orchestrator
     if resource.kind == "vm":

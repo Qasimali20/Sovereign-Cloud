@@ -182,6 +182,27 @@ def test_openai_compatible_api(client, tmc):
     assert usage_now["tokens"]["input"] > 0 and usage_now["workloads"]["llm"] > 0
 
 
+def test_rotate_api_key_replaces_the_old_one(client, tmc):
+    ep = make_endpoint(client, tmc)
+    headers, project = tmc
+    old = ep["api_key"]
+    body = {"model": "qwen3.6-35b", "messages": [{"role": "user", "content": "hi"}]}
+    assert client.post("/v1/chat/completions", headers={"Authorization": f"Bearer {old}"},
+                       json=body).status_code == 200
+
+    rotated = client.post(f"/v1/projects/{project}/llm/{ep['id']}:rotate-key", headers=headers)
+    assert rotated.status_code == 200, rotated.text
+    new = rotated.json()["api_key"]
+    assert new.startswith("sk-tmc-") and new != old
+
+    # The old key stops working at once; the new key works and stays re-viewable on the detail.
+    assert client.post("/v1/chat/completions", headers={"Authorization": f"Bearer {old}"},
+                       json=body).status_code == 401
+    assert client.post("/v1/chat/completions", headers={"Authorization": f"Bearer {new}"},
+                       json=body).status_code == 200
+    assert client.get(f"/v1/projects/{project}/llm/{ep['id']}", headers=headers).json()["api_key"] == new
+
+
 def test_stopped_and_deleted_endpoints_refuse_their_key(client, tmc):
     ep = make_endpoint(client, tmc)
     headers, project = tmc

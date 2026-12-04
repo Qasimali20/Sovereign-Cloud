@@ -129,6 +129,13 @@ def register(kind: str, path: str, body_model: type[BaseModel], create) -> None:
         _audit(db, request, user, "stop", r)
         return resource_view(db, platform, r, detail=True)
 
+    def rotate_key_(project: OwnedProject, resource_id: str, db: DB, platform: PlatformDep, request: Request,
+                    user: CurrentUser) -> dict:
+        r = owned_resource(db, project, resource_id, kind)
+        services.rotate_api_key(db, platform, r)
+        _audit(db, request, user, "rotate_key", r)
+        return resource_view(db, platform, r, detail=True)
+
     base = f"/projects/{{project}}/{path}"
     router.add_api_route(base, list_, methods=["GET"], name=f"list_{path}")
     router.add_api_route(base, create_, methods=["POST"], status_code=202, name=f"create_{path}")
@@ -136,6 +143,9 @@ def register(kind: str, path: str, body_model: type[BaseModel], create) -> None:
     router.add_api_route(base + "/{resource_id}", delete_, methods=["DELETE"], status_code=204, name=f"delete_{path}")
     router.add_api_route(base + "/{resource_id}:start", start_, methods=["POST"], name=f"start_{path}")
     router.add_api_route(base + "/{resource_id}:stop", stop_, methods=["POST"], name=f"stop_{path}")
+    if kind == "llm":
+        router.add_api_route(base + "/{resource_id}:rotate-key", rotate_key_, methods=["POST"],
+                             name=f"rotate_key_{path}")
 
 
 register("vm", "vms", CreateVM,

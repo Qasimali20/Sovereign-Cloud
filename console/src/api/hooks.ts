@@ -127,3 +127,12 @@ export function useLifecycle(project: string, kind: Kind, id: string) {
   });
   return { setRunning, remove };
 }
+
+/** Issue a fresh API key for a model endpoint; the old key stops working immediately (LLM endpoints only). */
+export function useRotateKey(project: string, id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<Resource>("POST", `/projects/${project}/${KINDS.llm.path}/${id}:rotate-key`),
+    onSuccess: (resource) => queryClient.setQueryData(keys.resource(project, "llm", id), resource),
+  });
+}
