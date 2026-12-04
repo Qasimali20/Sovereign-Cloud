@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import app_settings, audit
+from app import app_settings, audit, ledger, money
 from app.db import now
 from app.deps import DB, PlatformAdmin
-from app.models import AppSettings, Order, Package
+from app.models import AppSettings, LedgerEntry, Order, Organization, Package
 
 router = APIRouter(tags=["admin-billing"])
 
@@ -151,3 +151,67 @@ def delete_package(package_id: str, request: Request, operator: PlatformAdmin, d
     db.delete(package)
     db.commit()
     return {"id": package_id, "deleted": True}
+
+
+# ------------------------------------------------------------------------------------------------------------
+# Customers: billing detail, ledger, and manual balance adjustments
+# ------------------------------------------------------------------------------------------------------------
+
+LEDGER_LABEL = {
+    ledger.TOPUP: "Top-up", ledger.TRIAL: "Trial credit", ledger.USAGE: "Usage",
+    ledger.TRIAL_EXPIRY: "Trial expiry", ledger.ADJUSTMENT: "Adjustment",
+}
+
+
+def _org(db: Session, org_id: str) -> Organization:
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(404, "Customer not found.")
+    return org
+
+
+def ledger_view(e: LedgerEntry) -> dict:
+    return {"id": e.id, "type": e.type, "label": LEDGER_LABEL.get(e.type, e.type),
+            "amount_paisa": e.amount_paisa, "amount": money.format_rupees(e.amount_paisa),
+            "created_at": e.created_at}
+
+
+def customer_billing_view(db: Session, org: Organization, *, limit: int = 100) -> dict:
+    balance = ledger.balance_paisa(db, org)
+    entries = db.scalars(select(LedgerEntry).where(LedgerEntry.organization_id == org.id)
+                         .order_by(LedgerEntry.id.desc()).limit(min(max(limit, 1), 500)))
+    return {
+        "id": org.id, "customer_id": org.customer_id, "name": org.name,
+        "account_type": org.account_type, "activation_status": org.activation_status,
+        "balance_paisa": balance, "balance": money.format_rupees(balance),
+        "trial_remaining_paisa": ledger.trial_remaining_paisa(db, org),
+        "ledger": [ledger_view(e) for e in entries],
+    }
+
+
+@router.get("/admin/organizations/{org_id}/billing")
+def customer_billing(org_id: str, operator: PlatformAdmin, db: DB, limit: int = 100) -> dict:
+    """A customer's balance, trial and ledger history, for the admin Customers screen."""
+    return customer_billing_view(db, _org(db, org_id), limit=limit)
+
+
+class Adjustment(BaseModel):
+    amount_paisa: int = Field(description="positive credits, negative debits")
+    reason: str = Field(min_length=1, max_length=400)
+
+
+@router.post("/admin/organizations/{org_id}/adjustment")
+def adjust_balance(org_id: str, body: Adjustment, request: Request, operator: PlatformAdmin, db: DB) -> dict:
+    """Manually credit (positive) or debit (negative) a customer's balance, with a required reason. A debit
+    can take the balance to zero but never negative."""
+    org = _org(db, org_id)
+    if body.amount_paisa == 0:
+        raise HTTPException(400, "Enter a non-zero amount.")
+    balance = ledger.balance_paisa(db, org)
+    if balance + body.amount_paisa < 0:
+        raise HTTPException(400, f"That debit exceeds the balance ({money.format_rupees(balance)}).")
+    ledger.record_adjustment(db, org, body.amount_paisa)
+    audit.record(db, request, operator, "billing.adjustment", org.customer_id or org.id, actor_type="admin",
+                 entity="organization", entity_id=org.id, amount_paisa=body.amount_paisa, reason=body.reason)
+    db.commit()
+    return customer_billing_view(db, org)
