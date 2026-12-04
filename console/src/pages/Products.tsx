@@ -149,7 +149,7 @@ export function ProductPage() {
         <CardContent sx={{ p: 3 }}>
           <Typography sx={{ mb: 2 }}>{service.description}</Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>
-            {service.name} runs on the same sovereign infrastructure as the rest of TMC Cloud: inside your trust boundary,
+            {service.name} runs on the same sovereign infrastructure as the rest of TAP: inside your trust boundary,
             operated by TMC, and billed on one consolidated invoice. It is available to selected customers today.
           </Typography>
           <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>

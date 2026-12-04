@@ -86,7 +86,7 @@ export function Home() {
         Welcome, {me?.name.split(" ")[0] ?? ""}
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Project <b>{project?.name}</b> — your sovereign cloud on TMC infrastructure.
+        Project <b>{project?.name}</b> — your TAP workspace on TMC infrastructure.
       </Typography>
 
       <Grid container spacing={2} sx={{ mb: 2 }}>

@@ -1,4 +1,4 @@
-// Shapes returned by the TMC Cloud control plane (/v1). Mirrors backend/app/api/*.py.
+// Shapes returned by the TAP control plane (/v1). Mirrors backend/app/api/*.py.
 
 export type Kind = "vm" | "database" | "vectordb" | "llm";
 export type ResourceStatus = "provisioning" | "running" | "stopping" | "stopped" | "error" | "deleted";

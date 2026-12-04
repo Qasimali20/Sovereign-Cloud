@@ -37,7 +37,7 @@ function HeroPanel() {
         <TmcLogo inverse height={28} />
       </Box>
       <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1.15, maxWidth: 460 }}>
-        Get started on TMC Cloud.
+        Get started on TAP.
       </Typography>
       <Typography sx={{ mt: 2, color: brand.heroMuted, maxWidth: 420 }}>
         Create your account in under two minutes. Activation and payment happen inside the console, after —
