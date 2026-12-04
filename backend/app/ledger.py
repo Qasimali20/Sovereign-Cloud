@@ -17,7 +17,10 @@ USAGE = "usage"
 TRIAL_EXPIRY = "trial_expiry"
 ADJUSTMENT = "adjustment"
 
-SPEND_TYPES = (USAGE, ADJUSTMENT)  # negative movements that draw the trial down before paid credit
+# Trial credit is consumed by usage only. Manual operator adjustments (ADJUSTMENT, + or -) correct the
+# overall paid balance and are deliberately left out of trial accounting, so a credit adjustment can never
+# inflate the trial remaining and a debit never silently eats it.
+TRIAL_CONSUMED_BY = (USAGE,)
 
 
 def _sum(db: Session, org_id: str, *types: str) -> int:
@@ -49,6 +52,11 @@ def add_entry(db: Session, org: Organization, entry_type: str, amount_paisa: int
 def credit_order(db: Session, org: Organization, order: Order) -> LedgerEntry:
     """Credit an approved order's amount to the balance (a top-up)."""
     return add_entry(db, org, TOPUP, order.credit_paisa, order_id=order.id)
+
+
+def record_adjustment(db: Session, org: Organization, amount_paisa: int) -> LedgerEntry:
+    """A manual operator correction to the balance: positive credits, negative debits."""
+    return add_entry(db, org, ADJUSTMENT, amount_paisa)
 
 
 def record_usage(db: Session, org: Organization, *, amount_paisa: int, model_id: str | None = None,
@@ -100,7 +108,7 @@ def grant_trial(db: Session, org: Organization, settings: AppSettings, *, email_
 def trial_remaining_paisa(db: Session, org: Organization) -> int:
     """Unspent trial credit (granted minus spend, never below zero). Trial is spent before paid credit."""
     granted = _sum(db, org.id, TRIAL) + _sum(db, org.id, TRIAL_EXPIRY)  # expiry rows are negative
-    spent = -_sum(db, org.id, *SPEND_TYPES)
+    spent = -_sum(db, org.id, *TRIAL_CONSUMED_BY)
     return max(0, granted - spent)
 
 
@@ -159,7 +167,7 @@ def expire_trial(db: Session, org: Organization) -> LedgerEntry | None:
     granted = _sum(db, org.id, TRIAL)
     if granted <= 0:
         return None
-    spent = -_sum(db, org.id, *SPEND_TYPES)  # positive total spent
+    spent = -_sum(db, org.id, *TRIAL_CONSUMED_BY)  # positive total spent
     leftover = max(0, granted - spent)
     if leftover == 0:
         return None

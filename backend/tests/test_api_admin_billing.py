@@ -64,3 +64,31 @@ def test_ordinary_admin_is_refused(client: TestClient, globex) -> None:
     assert client.get("/v1/admin/settings", headers=other).status_code == 403
     assert client.post("/v1/admin/packages", headers=other, json={
         "name": "X", "credit_paisa": 1, "price_paisa": 1}).status_code == 403
+
+
+def test_manual_adjustment_credits_and_debits_with_guardrails(client: TestClient, tmc) -> None:
+    operator, _ = tmc
+    customer = _auth(client, _seed_customer(client, activated=True))  # seeded activated, balance 0 (no trial)
+    org_id = next(o["id"] for o in client.get("/v1/admin/organizations", headers=operator).json()
+                  if o["customer_id"] == "TMC-C-000001")
+
+    # Credit Rs 100.
+    r = client.post(f"/v1/admin/organizations/{org_id}/adjustment", headers=operator,
+                    json={"amount_paisa": 10_000, "reason": "goodwill"})
+    assert r.status_code == 200, r.text
+    assert r.json()["balance_paisa"] == 10_000
+    assert any(e["type"] == "adjustment" and e["amount_paisa"] == 10_000 for e in r.json()["ledger"])
+
+    # A debit beyond the balance is refused; the balance never goes negative.
+    over = client.post(f"/v1/admin/organizations/{org_id}/adjustment", headers=operator,
+                       json={"amount_paisa": -1_000_000, "reason": "oops"})
+    assert over.status_code == 400
+
+    # A valid debit works.
+    ok = client.post(f"/v1/admin/organizations/{org_id}/adjustment", headers=operator,
+                     json={"amount_paisa": -5_000, "reason": "correction"})
+    assert ok.json()["balance_paisa"] == 5_000
+
+    # An ordinary customer cannot adjust balances.
+    assert client.post(f"/v1/admin/organizations/{org_id}/adjustment", headers=customer,
+                       json={"amount_paisa": 10_000, "reason": "nope"}).status_code == 403

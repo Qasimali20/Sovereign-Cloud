@@ -39,9 +39,34 @@ export interface CustomerOrganization {
   name: string;
   slug: string;
   created_at: number;
+  customer_id: string | null;
+  account_type: string;
+  activation_status: string;
+  balance_paisa: number;
   users: number;
   projects: number;
   resources: number;
+}
+
+export interface LedgerRow {
+  id: string;
+  type: string;
+  label: string;
+  amount_paisa: number;
+  amount: string;
+  created_at: number;
+}
+
+export interface CustomerBilling {
+  id: string;
+  customer_id: string | null;
+  name: string;
+  account_type: string;
+  activation_status: string;
+  balance_paisa: number;
+  balance: string;
+  trial_remaining_paisa: number;
+  ledger: LedgerRow[];
 }
 
 export interface NewCustomerResult {

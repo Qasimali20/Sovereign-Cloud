@@ -8,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  MenuItem,
   Stack,
   Table,
   TableBody,
@@ -20,14 +21,144 @@ import {
 } from "@mui/material";
 import { useState, type FormEvent } from "react";
 
-import { useCreateCustomer, useCustomers } from "../api/accounts";
+import { useAdjustBalance, useCreateCustomer, useCustomerBilling, useCustomers } from "../api/accounts";
 import { useMe } from "../api/hooks";
 import { useAccessRequestQueue, useHandleRequest } from "../api/security";
+import type { CustomerOrganization } from "../api/types";
 import { AuditTable } from "../components/AuditTable";
 import { TemporaryPassword } from "../components/Password";
 import { Loading, PageHeader, Panel } from "../components/ui";
-import { formatDate, fullDateTime, relativeTime } from "../format";
+import { formatDate, fullDateTime, relativeTime, rupees } from "../format";
 import { serviceName } from "../services";
+
+const ACTIVATION_STYLE: Record<string, { color: string; bg: string }> = {
+  activated: { color: "#1b7a3d", bg: "#E4F6E8" },
+  registered: { color: "#8a6d00", bg: "#FFF4D6" },
+};
+
+function CustomerBillingDialog({ org, onClose }: { org: CustomerOrganization; onClose: () => void }) {
+  const { data: billing, isLoading } = useCustomerBilling(org.id);
+  const adjust = useAdjustBalance(org.id);
+  const [sign, setSign] = useState<"credit" | "debit">("credit");
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const magnitude = Math.round(Number(amount) * 100);
+  const paisa = sign === "debit" ? -magnitude : magnitude;
+  const ready = magnitude > 0 && reason.trim().length > 0;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (ready)
+      adjust.mutate(
+        { amount_paisa: paisa, reason: reason.trim() },
+        { onSuccess: () => { setAmount(""); setReason(""); } },
+      );
+  };
+
+  return (
+    <Dialog open onClose={adjust.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>{org.name} — balance</DialogTitle>
+      <DialogContent>
+        {isLoading || !billing ? (
+          <Loading />
+        ) : (
+          <>
+            <Stack direction="row" sx={{ gap: 4, mb: 2, flexWrap: "wrap" }}>
+              <Box>
+                <Typography variant="caption" color="text.secondary">Customer ID</Typography>
+                <Typography>{billing.customer_id ?? "—"}</Typography>
+              </Box>
+              <Box>
+                <Typography variant="caption" color="text.secondary">Balance</Typography>
+                <Typography sx={{ fontWeight: 700 }}>{billing.balance}</Typography>
+              </Box>
+              <Box>
+                <Typography variant="caption" color="text.secondary">Trial remaining</Typography>
+                <Typography>{rupees(billing.trial_remaining_paisa / 100)}</Typography>
+              </Box>
+            </Stack>
+
+            <Box component="form" id="adjust-balance" onSubmit={submit}>
+              {adjust.error && (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                  {adjust.error.message}
+                </Alert>
+              )}
+              <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start", flexWrap: "wrap" }}>
+                <TextField
+                  select
+                  size="small"
+                  label="Type"
+                  value={sign}
+                  onChange={(e) => setSign(e.target.value as "credit" | "debit")}
+                  sx={{ minWidth: 110 }}
+                >
+                  <MenuItem value="credit">Credit</MenuItem>
+                  <MenuItem value="debit">Debit</MenuItem>
+                </TextField>
+                <TextField
+                  label="Amount (Rs)"
+                  type="number"
+                  size="small"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  sx={{ width: 140 }}
+                />
+                <TextField
+                  label="Reason"
+                  size="small"
+                  required
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  sx={{ flex: 1, minWidth: 180 }}
+                />
+              </Stack>
+              <Button type="submit" variant="contained" sx={{ mt: 2 }} disabled={!ready || adjust.isPending}>
+                {adjust.isPending ? "Applying…" : sign === "credit" ? "Add credit" : "Debit balance"}
+              </Button>
+            </Box>
+
+            <Typography variant="subtitle2" sx={{ mt: 3, mb: 1 }}>
+              Ledger
+            </Typography>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Entry</TableCell>
+                  <TableCell align="right">Amount</TableCell>
+                  <TableCell>When</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {billing.ledger.map((l) => (
+                  <TableRow key={l.id}>
+                    <TableCell>{l.label}</TableCell>
+                    <TableCell align="right" sx={{ color: l.amount_paisa < 0 ? "error.main" : "success.main" }}>
+                      {l.amount}
+                    </TableCell>
+                    <TableCell>{formatDate(l.created_at)}</TableCell>
+                  </TableRow>
+                ))}
+                {billing.ledger.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={3}>
+                      <Typography variant="body2" color="text.secondary">No ledger entries yet.</Typography>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </>
+        )}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose} disabled={adjust.isPending}>
+          Close
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
 
 const SHORT_NAME = /^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$/;
 const EMPTY = { name: "", slug: "", admin_email: "", admin_name: "", project: "" };
@@ -189,6 +320,7 @@ export function Customers() {
   const allowed = Boolean(me?.is_platform_admin);
   const { data: customers, isLoading } = useCustomers(allowed);
   const [creating, setCreating] = useState(false);
+  const [adjusting, setAdjusting] = useState<CustomerOrganization | null>(null);
 
   if (!me) return <Loading />;
   if (!allowed) return <PageHeader title="Customers" subtitle="Only TMC platform operators can manage customers." />;
@@ -212,24 +344,40 @@ export function Customers() {
             <TableHead>
               <TableRow>
                 <TableCell>Organisation</TableCell>
-                <TableCell>Short name</TableCell>
+                <TableCell>Customer ID</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell align="right">Balance</TableCell>
                 <TableCell align="right">Users</TableCell>
-                <TableCell align="right">Projects</TableCell>
-                <TableCell align="right">Live resources</TableCell>
-                <TableCell>Created</TableCell>
+                <TableCell align="right">Resources</TableCell>
+                <TableCell align="right">Balance actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {customers.map((c) => (
-                <TableRow key={c.id} hover>
-                  <TableCell sx={{ fontWeight: 500 }}>{c.name}</TableCell>
-                  <TableCell>{c.slug}</TableCell>
-                  <TableCell align="right">{c.users}</TableCell>
-                  <TableCell align="right">{c.projects}</TableCell>
-                  <TableCell align="right">{c.resources}</TableCell>
-                  <TableCell>{formatDate(c.created_at)}</TableCell>
-                </TableRow>
-              ))}
+              {customers.map((c) => {
+                const s = ACTIVATION_STYLE[c.activation_status] ?? { color: "#8a8f8d", bg: "#EEF1F0" };
+                return (
+                  <TableRow key={c.id} hover>
+                    <TableCell sx={{ fontWeight: 500 }}>
+                      {c.name}
+                      <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                        {c.slug}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>{c.customer_id ?? "—"}</TableCell>
+                    <TableCell>
+                      <Chip size="small" label={c.activation_status} sx={{ bgcolor: s.bg, color: s.color, fontWeight: 600 }} />
+                    </TableCell>
+                    <TableCell align="right">{rupees(c.balance_paisa / 100)}</TableCell>
+                    <TableCell align="right">{c.users}</TableCell>
+                    <TableCell align="right">{c.resources}</TableCell>
+                    <TableCell align="right">
+                      <Button size="small" onClick={() => setAdjusting(c)}>
+                        Adjust / ledger
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
@@ -239,6 +387,7 @@ export function Customers() {
         <AuditTable scope="admin" />
       </Panel>
       <NewCustomerDialog open={creating} onClose={() => setCreating(false)} />
+      {adjusting && <CustomerBillingDialog org={adjusting} onClose={() => setAdjusting(null)} />}
     </>
   );
 }

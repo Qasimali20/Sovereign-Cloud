@@ -5,7 +5,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, tokenStore } from "./client";
 import { keys } from "./hooks";
-import type { CustomerOrganization, LoginResponse, NewCustomerResult, NewUserResult, OrgUser, Project } from "./types";
+import type {
+  CustomerBilling,
+  CustomerOrganization,
+  LoginResponse,
+  NewCustomerResult,
+  NewUserResult,
+  OrgUser,
+  Project,
+} from "./types";
 
 export const accountKeys = {
   users: ["org", "users"] as const,
@@ -83,5 +91,27 @@ export function useCreateCustomer() {
     mutationFn: (body: { name: string; slug: string; admin_email: string; admin_name: string; project: string }) =>
       api<NewCustomerResult>("POST", "/admin/organizations", body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.customers }),
+  });
+}
+
+/** A customer's balance, trial and ledger history (admin only). */
+export function useCustomerBilling(orgId: string | null) {
+  return useQuery({
+    queryKey: ["admin", "organization-billing", orgId],
+    queryFn: () => api<CustomerBilling>("GET", `/admin/organizations/${orgId}/billing`),
+    enabled: Boolean(orgId),
+  });
+}
+
+/** Manually credit (positive paisa) or debit (negative paisa) a customer's balance, with a reason. */
+export function useAdjustBalance(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { amount_paisa: number; reason: string }) =>
+      api<CustomerBilling>("POST", `/admin/organizations/${orgId}/adjustment`, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "organization-billing", orgId] });
+      queryClient.invalidateQueries({ queryKey: accountKeys.customers });
+    },
   });
 }

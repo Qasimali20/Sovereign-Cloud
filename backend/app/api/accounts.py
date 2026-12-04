@@ -221,6 +221,8 @@ def list_organizations(operator: PlatformAdmin, db: DB) -> list[dict]:
     ).all())
     return [
         {"id": o.id, "name": o.name, "slug": o.slug, "created_at": o.created_at,
+         "customer_id": o.customer_id, "account_type": o.account_type,
+         "activation_status": o.activation_status, "balance_paisa": o.balance_cache_paisa or 0,
          "users": users.get(o.id, 0), "projects": projects.get(o.id, 0), "resources": live.get(o.id, 0)}
         for o in db.scalars(select(Organization).order_by(Organization.created_at))
     ]
