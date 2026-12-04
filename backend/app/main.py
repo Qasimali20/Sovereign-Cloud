@@ -22,6 +22,7 @@ from app.api import (
     operations,
     requests,
     resources,
+    signup,
 )
 from app.billing_jobs import run_billing_jobs
 from app.catalog import load_catalog
@@ -83,6 +84,7 @@ def create_app(
     app.state.platform = platform
     app.state.throttle = LoginThrottle()
     app.state.key_limiter = RateLimiter(settings.api_key_requests_per_minute)
+    app.state.signup_limiter = RateLimiter(settings.signup_attempts_per_hour, window=3600)
 
     if settings.allowed_origins:
         app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=False,
@@ -108,7 +110,7 @@ def create_app(
     def healthz() -> dict:
         return {"ok": True}
 
-    for module in (auth, accounts, catalog, resources, operations, chat, embeddings, requests, notifications,
-                   billing, admin_payments, admin_billing):
+    for module in (auth, signup, accounts, catalog, resources, operations, chat, embeddings, requests,
+                   notifications, billing, admin_payments, admin_billing):
         app.include_router(module.router, prefix="/v1")
     return app

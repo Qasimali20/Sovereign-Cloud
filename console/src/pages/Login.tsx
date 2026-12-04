@@ -1,5 +1,6 @@
-import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Link, Stack, TextField, Typography } from "@mui/material";
 import { useState, type FormEvent } from "react";
+import { Link as RouterLink } from "react-router-dom";
 
 import { api, ApiError, tokenStore } from "../api/client";
 import type { LoginResponse } from "../api/types";
@@ -57,7 +58,7 @@ export function Login() {
             <TmcLogo height={28} />
           </Box>
           <Typography variant="h5" sx={{ mb: 0.5 }}>
-            Sign in to Cloud Console
+            Sign in to the Console
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>
             Use your TMC Cloud account.
@@ -93,6 +94,12 @@ export function Login() {
           <Button type="submit" variant="contained" fullWidth size="large" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </Button>
+          <Typography color="text.secondary" sx={{ mt: 3, textAlign: "center" }}>
+            New to TMC Cloud?{" "}
+            <Link component={RouterLink} to="/signup" underline="hover">
+              Create an account
+            </Link>
+          </Typography>
         </Box>
       </Stack>
     </Box>

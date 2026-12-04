@@ -57,6 +57,12 @@ class Settings(BaseSettings):
     login_attempts_per_minute: int = 10
     api_key_requests_per_minute: int = 60
 
+    # Self-service signup. "stub" logs the email-verification link (dev, no mail server) and returns it in
+    # the signup response; a real provider emails it and returns nothing. Signups are rate-limited per hour
+    # by client address and by email.
+    email_provider: str = "stub"
+    signup_attempts_per_hour: int = 10
+
 
 @lru_cache
 def get_settings() -> Settings:

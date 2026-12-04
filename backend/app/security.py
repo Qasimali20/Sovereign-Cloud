@@ -59,6 +59,23 @@ def decode_token(secret: str, token: str) -> dict | None:
         return None
 
 
+def issue_purpose_token(secret: str, subject: str, purpose: str, lifetime_minutes: int) -> str:
+    """A short-lived signed token for a one-off action (e.g. email verification). Scoped by `purpose` so a
+    token minted for one action cannot be replayed for another, and stateless so it needs no table."""
+    issued = int(time.time())
+    claims = {"sub": subject, "purpose": purpose, "iat": issued, "exp": issued + lifetime_minutes * 60}
+    return jwt.encode(claims, secret, algorithm="HS256")
+
+
+def read_purpose_token(secret: str, token: str, purpose: str) -> str | None:
+    """The subject of a valid, unexpired token of this purpose, or None."""
+    try:
+        claims = jwt.decode(token, secret, algorithms=["HS256"], options={"require": ["sub", "purpose", "exp"]})
+    except jwt.PyJWTError:
+        return None
+    return claims["sub"] if claims.get("purpose") == purpose else None
+
+
 def new_api_key() -> str:
     return API_KEY_PREFIX + secrets.token_hex(24)
 

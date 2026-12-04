@@ -23,6 +23,8 @@ import { Login } from "./pages/Login";
 import { Organisation } from "./pages/Organisation";
 import { Payments } from "./pages/Payments";
 import { AllProducts, ProductPage } from "./pages/Products";
+import { Signup } from "./pages/Signup";
+import { VerifyEmail } from "./pages/VerifyEmail";
 import { VmCreate, VmDetail, VmList } from "./pages/Vms";
 import { ProjectProvider } from "./project";
 
@@ -47,6 +49,8 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={tokenStore.get() ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/signup" element={tokenStore.get() ? <Navigate to="/" replace /> : <Signup />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route element={<Console />}>
         <Route index element={<Home />} />
         <Route path="products" element={<AllProducts />} />

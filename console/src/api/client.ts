@@ -35,6 +35,34 @@ export const tokenStore = {
   },
 };
 
+const PLAN_KEY = "tap.plan";
+
+/** The package a visitor chose on the pricing page, carried through signup (the ?plan= link) into the console
+ *  so Add credit can pre-select it after activation. */
+export const planStore = {
+  get(): string | null {
+    try {
+      return localStorage.getItem(PLAN_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set(id: string): void {
+    try {
+      localStorage.setItem(PLAN_KEY, id);
+    } catch {
+      // Private mode: the hint is a nicety, not required.
+    }
+  },
+  clear(): void {
+    try {
+      localStorage.removeItem(PLAN_KEY);
+    } catch {
+      // nothing stored
+    }
+  },
+};
+
 /** Sign out by a full reload, so no tenant data survives in memory. */
 export function signOut(): void {
   tokenStore.clear();

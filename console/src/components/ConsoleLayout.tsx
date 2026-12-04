@@ -15,6 +15,7 @@ import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
 import SettingsBrightnessOutlined from "@mui/icons-material/SettingsBrightnessOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
 import {
+  Alert,
   AppBar,
   Autocomplete,
   Avatar,
@@ -44,6 +45,7 @@ import { useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { usePaymentsQueue } from "../api/adminBilling";
+import { useBillingSummary } from "../api/billing";
 import { signOut } from "../api/client";
 import { useMe, useResources } from "../api/hooks";
 import { useAccessRequestQueue } from "../api/security";
@@ -141,6 +143,46 @@ function Navigation() {
         ))}
       </List>
     </Box>
+  );
+}
+
+/** The customer's permanent Customer ID (TMC-C-000123), shown in the header per the spec. Operators and
+ * not-yet-activated accounts have none, so nothing is shown. */
+function CustomerIdChip() {
+  const { data } = useBillingSummary();
+  if (!data?.customer_id) return null;
+  return (
+    <Tooltip title="Your Customer ID — on every order, invoice and receipt">
+      <Chip
+        size="small"
+        label={data.customer_id}
+        variant="outlined"
+        sx={{ ml: 1.5, fontWeight: 600, borderColor: brand.line, color: brand.inkSoft }}
+      />
+    </Tooltip>
+  );
+}
+
+/** Spec Stage 2: a registered (not yet activated) account sees a banner prompting activation, the way a
+ * hyperscaler nudges new accounts. Hidden once the account is activated. */
+function ActivationBanner() {
+  const navigate = useNavigate();
+  const { data } = useBillingSummary();
+  // Only real customers (a Customer ID is assigned at signup) who have not activated yet; never operators.
+  if (!data?.customer_id || data.activation_status === "activated") return null;
+  return (
+    <Alert
+      severity="info"
+      sx={{ mb: 2 }}
+      action={
+        <Button color="inherit" size="small" onClick={() => navigate("/account")}>
+          Activate account
+        </Button>
+      }
+    >
+      Activate your account to buy services. Products, docs and pricing are available now; purchasing unlocks
+      after activation.
+    </Alert>
   );
 }
 
@@ -316,7 +358,8 @@ export function ConsoleLayout() {
       <AppBar position="fixed" color="inherit" sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: `1px solid ${brand.line}` }}>
         <Toolbar variant="dense" sx={{ minHeight: 56, gap: 1 }}>
           <TmcLogo height={24} />
-          <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink }}>Cloud Console</Typography>
+          <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink }}>Console</Typography>
+          <CustomerIdChip />
           <ProjectPicker />
           <Box sx={{ flex: 1 }} />
           <GlobalSearch />
@@ -342,7 +385,10 @@ export function ConsoleLayout() {
         <Navigation />
       </Drawer>
       <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 4 }, pt: 10, pb: 6 }}>
-        <Box sx={{ maxWidth: 1180, mx: "auto" }}>{project ? <Outlet /> : <Loading />}</Box>
+        <Box sx={{ maxWidth: 1180, mx: "auto" }}>
+          <ActivationBanner />
+          {project ? <Outlet /> : <Loading />}
+        </Box>
       </Box>
     </Box>
   );
