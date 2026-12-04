@@ -56,10 +56,11 @@ def platform_admin(user: CurrentUser) -> User:
 
 
 def payment_reviewer(user: CurrentUser) -> User:
-    """TMC staff who may work the payment-verification queue: platform operators, or the dedicated
-    payment-reviewer role that grants the queue without full platform admin."""
-    if not (user.is_platform_admin or user.is_payment_reviewer):
-        raise HTTPException(403, "Only payment reviewers can do this.")
+    """The TMC finance team: the only staff who may work the payment-verification queue. Platform admins do
+    not get the queue by virtue of being admins — a platform admin who should also review payments is given
+    the finance role explicitly (so finance and platform administration stay separable)."""
+    if not user.is_payment_reviewer:
+        raise HTTPException(403, "Only the finance team can do this.")
     return user
 
 

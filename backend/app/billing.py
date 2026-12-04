@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi import HTTPException, Request
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import audit, ids, ledger, money, notifications, order_status
@@ -30,8 +30,9 @@ def _order_link(order: Order) -> str:
 
 
 def _reviewer_ids(db: Session) -> list[str]:
-    return list(db.scalars(select(User.id).where(
-        or_(User.is_platform_admin.is_(True), User.is_payment_reviewer.is_(True)))))
+    """The finance team: who gets notified of new payments and overdue reviews. Finance-only by design —
+    platform admins are not notified unless they are also on the finance team."""
+    return list(db.scalars(select(User.id).where(User.is_payment_reviewer.is_(True))))
 
 
 def _notify_org(db: Session, order: Order, title: str, body: str = "", level: str = "info") -> None:

@@ -24,6 +24,8 @@ export interface OrgUser {
   role: "admin" | "member";
   created_at: number;
   must_change_password: boolean;
+  /** On the TMC finance team (works the payment-verification queue). Platform-admin-managed, TMC staff only. */
+  is_finance: boolean;
 }
 
 export interface NewUserResult {

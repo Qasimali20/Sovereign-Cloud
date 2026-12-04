@@ -76,3 +76,32 @@ def test_partial_returns_order_to_awaiting_payment(client: TestClient, tmc) -> N
 def test_non_reviewer_is_refused(client: TestClient, globex) -> None:
     other, _ = globex  # an ordinary organisation admin, not TMC staff
     assert client.get("/v1/admin/payments", headers=other).status_code == 403
+
+
+def _token(client: TestClient, email: str, password: str) -> dict:
+    r = client.post("/v1/auth/login", json={"email": email, "password": password})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def test_payment_queue_is_finance_only_and_platform_admin_can_assign(client: TestClient, tmc) -> None:
+    admin, _ = tmc  # TMC platform admin (also seeded on the finance team)
+    # A second TMC staff user who is an org admin but NOT a platform admin and NOT on the finance team.
+    created = client.post("/v1/org/users", headers=admin,
+                          json={"email": "newbie@tmc.test", "name": "Newbie", "role": "admin"}).json()
+    staff = _token(client, "newbie@tmc.test", created["temporary_password"])
+
+    # Not on the finance team → refused the queue, even though they are an admin of the TMC org.
+    assert client.get("/v1/admin/payments", headers=staff).status_code == 403
+    # And they cannot assign the finance role (not a platform admin).
+    assert client.patch(f"/v1/org/users/{created['id']}/finance", headers=staff,
+                        json={"is_finance": True}).status_code == 403
+
+    # The platform admin adds them to the finance team; now they may work the queue.
+    assert client.patch(f"/v1/org/users/{created['id']}/finance", headers=admin,
+                        json={"is_finance": True}).status_code == 200
+    assert client.get("/v1/admin/payments", headers=staff).status_code == 200
+
+    # The finance flag appears in the user listing.
+    rows = client.get("/v1/org/users", headers=admin).json()
+    assert any(u["email"] == "newbie@tmc.test" and u["is_finance"] for u in rows)
