@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     email_provider: str = "stub"
     signup_attempts_per_hour: int = 10
 
+    # Where customer uploads (payment proofs, WHT certificates) are kept. "local" writes under storage_dir;
+    # the interface is small so an object-store provider can replace it without touching the billing code.
+    storage_provider: str = "local"
+    storage_dir: Path = BACKEND_DIR / "var" / "uploads"
+    max_upload_bytes: int = 10 * 1024 * 1024
+
 
 @lru_cache
 def get_settings() -> Settings:

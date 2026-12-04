@@ -114,6 +114,19 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/** POST files as multipart/form-data (the browser sets the boundary, so no Content-Type header here). */
+export async function uploadFiles<T>(path: string, files: File[], field = "files"): Promise<T> {
+  const form = new FormData();
+  for (const file of files) form.append(field, file);
+  const response = await fetch(`/v1${path}`, { method: "POST", headers: authHeaders(false), body: form });
+  if (response.status === 401) {
+    signOut();
+    throw new ApiError(401, "Your session has ended. Sign in again.");
+  }
+  if (!response.ok) throw new ApiError(response.status, await errorMessage(response));
+  return (await response.json()) as T;
+}
+
 /** Download a file from the control plane with the bearer token (a plain <a href> cannot send it), then
  * save it under `filename`. `path` is relative to /v1, e.g. "/billing/orders/123/proforma.pdf". */
 export async function downloadFile(path: string, filename: string): Promise<void> {

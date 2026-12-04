@@ -3,12 +3,14 @@ top-up order, upload a payment proof, and track orders. Money and the order life
 app.ledger and app.money; these routes are the thin HTTP layer that authenticates, commits and shapes views.
 """
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import app_settings, audit, billing, documents, ids, ledger, money, order_status
+from app import app_settings, audit, billing, documents, ids, ledger, money, order_status, storage
 from app.api.resources import PlatformDep
 from app.deps import DB, CurrentUser, OrgAdmin
 from app.models import Order, OrderLine, Organization, Package, PaymentProof, User
@@ -225,6 +227,54 @@ def upload_proof(order_id: str, body: ProofUpload, request: Request, admin: OrgA
                          wht_certificate_file=body.wht_certificate_file, request=request)
     db.commit()
     return order_view(db, order, detail=True)
+
+
+@router.post("/billing/orders/{order_id}/proof-files", status_code=201)
+def upload_proof_files(order_id: str, request: Request, admin: OrgAdmin, db: DB,
+                       files: Annotated[list[UploadFile], File()]) -> dict:
+    """Store files the customer attaches as proof of payment (bank slip, pay-order scan, WHT certificate) and
+    return a key for each. The keys are bound to the order when the proof is submitted with files=[keys]."""
+    _owned_order(db, admin, order_id)
+    settings = request.app.state.settings
+    if len(files) > 10:
+        raise HTTPException(400, "Attach at most 10 files.")
+    stored = []
+    for upload in files:
+        content_type = (upload.content_type or "").split(";")[0].strip().lower()
+        if not storage.is_allowed(content_type):
+            raise HTTPException(415, "Only JPG, PNG and PDF files are accepted.")
+        data = upload.file.read()
+        if not data:
+            raise HTTPException(400, "One of the files is empty.")
+        if len(data) > settings.max_upload_bytes:
+            raise HTTPException(413, f"Each file must be {settings.max_upload_bytes // (1024 * 1024)} MB or smaller.")
+        key = storage.put(settings, data, content_type)
+        stored.append({"key": key, "filename": upload.filename or "upload", "content_type": content_type})
+    return {"files": stored}
+
+
+def _proof_file_keys(db: Session, order: Order) -> set[str]:
+    """Every object key referenced by the order's payment proofs (attachments and WHT certificates). A file
+    is downloadable only if its key is in this set, so one order cannot reach another's uploads."""
+    keys: set[str] = set()
+    for proof in db.scalars(select(PaymentProof).where(PaymentProof.order_id == order.id)):
+        keys.update(proof.files or [])
+        if proof.wht_certificate_file:
+            keys.add(proof.wht_certificate_file)
+    return keys
+
+
+@router.get("/billing/orders/{order_id}/proof-files/{key}")
+def download_proof_file(order_id: str, key: str, request: Request, user: CurrentUser, db: DB) -> Response:
+    order = _order_for_document(db, user, order_id)
+    if key not in _proof_file_keys(db, order):
+        raise HTTPException(404, "File not found")
+    try:
+        data, content_type = storage.get(request.app.state.settings, key)
+    except storage.StorageError as exc:
+        raise HTTPException(404, "File not found") from exc
+    return Response(content=data, media_type=content_type,
+                    headers={"Content-Disposition": f'inline; filename="{key}"'})
 
 
 @router.post("/billing/orders/{order_id}/cancel")

@@ -17,7 +17,7 @@ import {
 import { useState } from "react";
 
 import { type QueueOrder, type ReviewAction, usePaymentsQueue, useReviewAction } from "../api/adminBilling";
-import { ApiError } from "../api/client";
+import { ApiError, downloadFile } from "../api/client";
 import { EmptyState, KeyValues, Loading, PageHeader, Panel } from "../components/ui";
 import { dateTime, relativeTime, rupees } from "../format";
 import { brand } from "../theme";
@@ -138,9 +138,26 @@ function ProofPanel({ order }: { order: QueueOrder }) {
               ["Withholding", proof.wht_amount_paisa ? rupees(proof.wht_amount_paisa / 100) : "—"],
               ["Bank", proof.bank || "—"],
               ["Submitted", dateTime(proof.created_at)],
-              ["Files", String(proof.files.length)],
             ]}
           />
+          {proof.files.length > 0 ? (
+            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 1.5 }}>
+              {proof.files.map((key, i) => (
+                <Button
+                  key={key}
+                  size="small"
+                  variant="outlined"
+                  onClick={() => downloadFile(`/billing/orders/${order.id}/proof-files/${key}`, key)}
+                >
+                  Attachment {i + 1}
+                </Button>
+              ))}
+            </Stack>
+          ) : (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
+              No files attached.
+            </Typography>
+          )}
           {proof.note && (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
               Note: {proof.note}

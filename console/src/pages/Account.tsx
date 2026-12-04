@@ -33,6 +33,7 @@ import {
   type OrderStatus,
   type Package,
   type PayInstructions,
+  type StoredFile,
   useActivate,
   useBillingSummary,
   useCancelOrder,
@@ -41,6 +42,7 @@ import {
   usePackages,
   usePlaceOrder,
   useUploadProof,
+  useUploadProofFiles,
 } from "../api/billing";
 import { useCatalog } from "../api/hooks";
 import { KeyValues, Loading, PageHeader, Panel } from "../components/ui";
@@ -179,11 +181,20 @@ function PayDetail({ label, value }: { label: string; value: string }) {
 
 function ProofForm({ order }: { order: Order }) {
   const upload = useUploadProof(order.id);
+  const uploadFiles = useUploadProofFiles(order.id);
   const [form, setForm] = useState({ reference: "", bank: "", amount: String(order.total_paisa / 100), note: "" });
+  const [files, setFiles] = useState<StoredFile[]>([]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
   const amountPaisa = Math.round(Number(form.amount) * 100);
   const ready = form.reference.trim() && amountPaisa > 0;
+
+  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = ""; // let the same file be re-selected after a removal
+    if (picked.length === 0) return;
+    uploadFiles.mutate(picked, { onSuccess: (r) => setFiles((f) => [...f, ...r.files].slice(0, 10)) });
+  };
 
   return (
     <Box sx={{ mt: 2 }}>
@@ -191,6 +202,11 @@ function ProofForm({ order }: { order: Order }) {
       {upload.isError && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {errorText(upload.error)}
+        </Alert>
+      )}
+      {uploadFiles.isError && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {errorText(uploadFiles.error)}
         </Alert>
       )}
       <Grid container spacing={2}>
@@ -207,10 +223,33 @@ function ProofForm({ order }: { order: Order }) {
           <TextField fullWidth label="Note (optional)" value={form.note} onChange={set("note")} />
         </Grid>
       </Grid>
+
+      <Box sx={{ mt: 2 }}>
+        <Button component="label" variant="outlined" size="small" disabled={uploadFiles.isPending || files.length >= 10}>
+          {uploadFiles.isPending ? "Uploading…" : "Attach payment slip"}
+          <input hidden type="file" multiple accept="image/jpeg,image/png,application/pdf" onChange={onPick} />
+        </Button>
+        <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+          JPG, PNG or PDF — the bank slip or pay-order scan helps us verify faster.
+        </Typography>
+        {files.length > 0 && (
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 1.5 }}>
+            {files.map((f) => (
+              <Chip
+                key={f.key}
+                label={f.filename}
+                onDelete={() => setFiles((fs) => fs.filter((x) => x.key !== f.key))}
+                size="small"
+              />
+            ))}
+          </Stack>
+        )}
+      </Box>
+
       <Button
         variant="contained"
         sx={{ mt: 2 }}
-        disabled={!ready || upload.isPending}
+        disabled={!ready || upload.isPending || uploadFiles.isPending}
         onClick={() =>
           upload.mutate({
             method: order.payment_method,
@@ -218,6 +257,7 @@ function ProofForm({ order }: { order: Order }) {
             reference: form.reference.trim(),
             bank: form.bank.trim(),
             note: form.note.trim(),
+            files: files.map((f) => f.key),
           })
         }
       >

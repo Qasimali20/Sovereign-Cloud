@@ -9,6 +9,9 @@ dist/
 *.mp4
 .seed-credentials
 
+# Customer uploads (payment proofs, WHT certificates) kept by the local storage provider.
+backend/var/
+
 # Private material stays on the host: internal documents, demo recordings, and real catalogues
 # (they hold model-server addresses). Only the example catalogue is published.
 docs/

@@ -19,12 +19,13 @@ def orchestrator() -> FakeOrchestrator:
 
 
 @pytest.fixture
-def app(orchestrator):
+def app(orchestrator, tmp_path):
     # _env_file=None keeps tests hermetic: they must not pick up a developer's backend/.env (catalogue path,
     # database URL, keys), which would otherwise bleed in through pydantic-settings and break the suite.
+    # storage_dir is a per-test temp directory so uploads never touch the repo's working tree.
     settings = Settings(_env_file=None, database_url="sqlite://", orchestrator="fake", model_backend="fake",
                         public_base_url="https://tap.example.com", max_vms_per_project=2,
-                        api_key_requests_per_minute=5)
+                        api_key_requests_per_minute=5, storage_dir=tmp_path / "uploads")
     app = create_app(settings, orchestrator=orchestrator, backend=FakeBackend(), run_metering=False)
     engine = app.state.sessions.kw["bind"]
     Base.metadata.create_all(engine)

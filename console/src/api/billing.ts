@@ -4,7 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "./client";
+import { api, uploadFiles } from "./client";
 
 export interface PayInstructions {
   bank_account_title: string;
@@ -135,7 +135,15 @@ export interface ProofBody {
   reference: string;
   bank?: string;
   note?: string;
+  files?: string[];
   wht_amount_paisa?: number;
+}
+
+/** An uploaded proof file as the upload endpoint returns it: the opaque storage key plus display metadata. */
+export interface StoredFile {
+  key: string;
+  filename: string;
+  content_type: string;
 }
 
 export const billingKeys = {
@@ -204,6 +212,13 @@ export function useUploadProof(orderId: string) {
   return useMutation({
     mutationFn: (body: ProofBody) => api<Order>("POST", `/billing/orders/${orderId}/proof`, body),
     onSuccess: refresh,
+  });
+}
+
+export function useUploadProofFiles(orderId: string) {
+  return useMutation({
+    mutationFn: (files: File[]) =>
+      uploadFiles<{ files: StoredFile[] }>(`/billing/orders/${orderId}/proof-files`, files),
   });
 }
 
