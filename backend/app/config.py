@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     signup_attempts_per_hour: int = 10
     # How long a colleague invitation link stays valid.
     invitation_ttl_days: int = 14
+    # Seed a default set of standard top-up packages on startup when none exist yet, so a fresh deployment
+    # has something to buy. Idempotent (skipped once any package exists); off in tests, which seed their own.
+    seed_standard_packages: bool = True
 
     # Where customer uploads (payment proofs, WHT certificates) are kept. "local" writes under storage_dir;
     # the interface is small so an object-store provider can replace it without touching the billing code.

@@ -282,21 +282,6 @@ function StatTile({ label, value, hint }: { label: string; value: string; hint?:
 }
 
 /** A span of days rendered in human terms: "20 days", "1 month 15 days", "1 year 2 months". */
-function daysToDuration(daysFloat: number): string {
-  const total = Math.max(0, Math.round(daysFloat));
-  if (total < 30) return `${total} day${total === 1 ? "" : "s"}`;
-  let months = Math.floor(total / 30);
-  const days = total % 30;
-  const years = Math.floor(months / 12);
-  months = months % 12;
-  const parts: string[] = [];
-  if (years) parts.push(`${years} year${years === 1 ? "" : "s"}`);
-  if (months) parts.push(`${months} month${months === 1 ? "" : "s"}`);
-  // Keep it short: show trailing days only when the span is under a year.
-  if (days && !years) parts.push(`${days} day${days === 1 ? "" : "s"}`);
-  return parts.join(" ");
-}
-
 function SpendTable({ title, rows, keyLabel }: { title: string; rows: UsageLine[]; keyLabel: string }) {
   if (rows.length === 0) return null;
   return (
@@ -418,17 +403,10 @@ function UsageDashboard() {
     <>
       <Panel title="Usage" subtitle={`Spend over the last ${usage.window_days} days.`}>
         <Grid container spacing={2}>
-          <Grid size={{ xs: 12, sm: 4 }}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <StatTile label="Daily burn" value={usage.daily_burn} hint={`Average over ${usage.window_days} days`} />
           </Grid>
-          <Grid size={{ xs: 12, sm: 4 }}>
-            <StatTile
-              label="Estimated time left"
-              value={usage.days_left === null ? "—" : daysToDuration(usage.days_left)}
-              hint={usage.days_left === null ? "No recent usage" : "At the current daily burn"}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 4 }}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <StatTile label="Trial remaining" value={usage.trial_remaining} />
           </Grid>
         </Grid>

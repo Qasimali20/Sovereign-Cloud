@@ -25,7 +25,8 @@ def app(orchestrator, tmp_path):
     # storage_dir is a per-test temp directory so uploads never touch the repo's working tree.
     settings = Settings(_env_file=None, database_url="sqlite://", orchestrator="fake", model_backend="fake",
                         public_base_url="https://tap.example.com", max_vms_per_project=2,
-                        api_key_requests_per_minute=5, storage_dir=tmp_path / "uploads")
+                        api_key_requests_per_minute=5, storage_dir=tmp_path / "uploads",
+                        seed_standard_packages=False)  # tests seed their own packages, stay hermetic
     app = create_app(settings, orchestrator=orchestrator, backend=FakeBackend(), run_metering=False)
     engine = app.state.sessions.kw["bind"]
     Base.metadata.create_all(engine)
