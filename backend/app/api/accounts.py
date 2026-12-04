@@ -5,8 +5,11 @@ Passwords chosen by someone else (a new user, a reset) are generated, shown once
 the next sign-in. Changing a password signs out every other session of that user.
 """
 
+import csv
+import io
 import re
 import secrets
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -258,22 +261,67 @@ def platform_capacity(request: Request, operator: PlatformAdmin, db: DB) -> dict
 
 # Audit trail
 
-def _events(db: Session, organization_id: str | None, limit: int, before: int | None) -> list[dict]:
-    q = select(AuditEvent).order_by(AuditEvent.id.desc()).limit(min(max(limit, 1), 500))
+def _audit_query(organization_id: str | None, action: str | None, actor: str | None,
+                 before: int | None = None):
+    """Audit events newest first, narrowed by the optional filters. `action` matches by prefix so
+    "user" catches user.create, user.delete, …; `actor` is a case-insensitive substring of the login."""
+    q = select(AuditEvent).order_by(AuditEvent.id.desc())
     if organization_id is not None:
         q = q.where(AuditEvent.organization_id == organization_id)
+    if action:
+        q = q.where(AuditEvent.action.like(f"{action}%"))
+    if actor:
+        q = q.where(AuditEvent.actor.ilike(f"%{actor}%"))
     if before:
         q = q.where(AuditEvent.id < before)
+    return q
+
+
+def _events(db: Session, organization_id: str | None, limit: int, before: int | None,
+            action: str | None = None, actor: str | None = None) -> list[dict]:
+    q = _audit_query(organization_id, action, actor, before).limit(min(max(limit, 1), 500))
     return [audit.view(e) for e in db.scalars(q)]
 
 
+def _audit_csv(db: Session, organization_id: str | None, action: str | None, actor: str | None) -> Response:
+    """The same filtered trail as a CSV download, capped so one request cannot stream the whole table."""
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["at_utc", "actor", "action", "target", "entity", "entity_id",
+                     "from_status", "to_status", "ip", "detail"])
+    for e in db.scalars(_audit_query(organization_id, action, actor).limit(10_000)):
+        writer.writerow([
+            datetime.fromtimestamp(e.created_at, UTC).isoformat(timespec="seconds"),
+            e.actor, e.action, e.target, e.entity, e.entity_id, e.from_status, e.to_status, e.ip,
+            "; ".join(f"{k}={v}" for k, v in (e.detail or {}).items()),
+        ])
+    return Response(content=buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=audit.csv"})
+
+
 @router.get("/org/audit")
-def org_audit(admin: OrgAdmin, db: DB, limit: int = 100, before: int | None = None) -> list[dict]:
-    """Your organisation's activity, newest first. Page with `before` = the last id you saw."""
-    return _events(db, admin.organization_id, limit, before)
+def org_audit(admin: OrgAdmin, db: DB, limit: int = 100, before: int | None = None,
+              action: str | None = None, actor: str | None = None) -> list[dict]:
+    """Your organisation's activity, newest first. Page with `before` = the last id you saw;
+    narrow with `action` (prefix) and `actor` (substring)."""
+    return _events(db, admin.organization_id, limit, before, action, actor)
+
+
+@router.get("/org/audit.csv")
+def org_audit_csv(admin: OrgAdmin, db: DB, action: str | None = None, actor: str | None = None) -> Response:
+    """Your organisation's filtered activity as a CSV download."""
+    return _audit_csv(db, admin.organization_id, action, actor)
 
 
 @router.get("/admin/audit")
-def platform_audit(operator: PlatformAdmin, db: DB, limit: int = 100, before: int | None = None) -> list[dict]:
+def platform_audit(operator: PlatformAdmin, db: DB, limit: int = 100, before: int | None = None,
+                   action: str | None = None, actor: str | None = None) -> list[dict]:
     """Activity across every organisation, including failed sign-ins for unknown logins."""
-    return _events(db, None, limit, before)
+    return _events(db, None, limit, before, action, actor)
+
+
+@router.get("/admin/audit.csv")
+def platform_audit_csv(operator: PlatformAdmin, db: DB, action: str | None = None,
+                       actor: str | None = None) -> Response:
+    """Platform-wide filtered activity as a CSV download."""
+    return _audit_csv(db, None, action, actor)

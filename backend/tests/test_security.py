@@ -52,6 +52,31 @@ def test_audit_trail_records_actions_per_organisation(client, tmc, globex):
     assert len(client.get("/v1/admin/audit", headers=headers).json()) >= len(events)
 
 
+def test_audit_filters_and_csv_export(client, tmc):
+    headers, project = tmc
+    client.post("/v1/org/users", headers=headers, json={"email": "dev@tmc.test", "name": "Dev"})
+    client.post("/v1/auth/login", json={"email": "admin@tmc.test", "password": "wrong-password"})
+
+    # Prefix filter: "user" catches user.create but not auth.*
+    user_events = client.get("/v1/org/audit?action=user", headers=headers).json()
+    assert user_events and all(e["action"].startswith("user") for e in user_events)
+    auth_events = client.get("/v1/org/audit?action=auth", headers=headers).json()
+    assert all(e["action"].startswith("auth") for e in auth_events)
+
+    # Actor substring filter.
+    mine = client.get("/v1/org/audit?actor=admin@tmc", headers=headers).json()
+    assert mine and all("admin@tmc" in e["actor"] for e in mine)
+    assert client.get("/v1/org/audit?actor=nobody@example", headers=headers).json() == []
+
+    # CSV export honours the same filters and comes back as a download.
+    resp = client.get("/v1/org/audit.csv?action=user", headers=headers)
+    assert resp.status_code == 200 and resp.headers["content-type"].startswith("text/csv")
+    assert "attachment; filename=audit.csv" in resp.headers["content-disposition"]
+    rows = [r for r in resp.text.splitlines() if r]
+    assert rows[0].startswith("at_utc,actor,action")
+    assert any("user.create" in r for r in rows[1:]) and not any("auth.login" in r for r in rows[1:])
+
+
 def test_access_requests(client, tmc, globex):
     g_headers, _ = globex
     r = client.post("/v1/access-requests", headers=g_headers, json={"service": "vector-database", "message": "For RAG"})

@@ -1,11 +1,44 @@
 // The audit trail as a table: who did what, to what, from where. Shared by Organisation and Customers.
 
-import { Alert, Box, Button, Chip, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from "@mui/material";
+import FileDownloadOutlined from "@mui/icons-material/FileDownloadOutlined";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  MenuItem,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import { useState } from "react";
 
-import { useAudit, type AuditScope } from "../api/security";
+import { type AuditFilters, type AuditScope, exportAuditCsv, useAudit } from "../api/security";
 import { fullDateTime, relativeTime } from "../format";
 import { serviceName } from "../services";
 import { Loading } from "./ui";
+
+// Action-prefix options for the filter. Values match on prefix, so "user" covers user.create, user.delete…
+const ACTION_FILTERS: { value: string; label: string }[] = [
+  { value: "", label: "All activity" },
+  { value: "auth", label: "Sign-ins" },
+  { value: "user", label: "Users" },
+  { value: "project", label: "Projects" },
+  { value: "organization", label: "Customers" },
+  { value: "access_request", label: "Access requests" },
+  { value: "order", label: "Orders" },
+  { value: "payment", label: "Payments" },
+  { value: "trial", label: "Trials" },
+  { value: "vm", label: "VMs" },
+  { value: "database", label: "Databases" },
+  { value: "llm", label: "Model endpoints" },
+];
 
 const KIND_NAMES: Record<string, string> = { vm: "VM", database: "database", llm: "model endpoint" };
 
@@ -42,19 +75,78 @@ function detailText(detail: Record<string, unknown>): string {
 }
 
 export function AuditTable({ scope }: { scope: AuditScope }) {
-  const audit = useAudit(scope);
-  if (audit.isLoading) return <Loading />;
-  if (audit.error) return <Alert severity="error">{audit.error.message}</Alert>;
+  const [action, setAction] = useState("");
+  const [actorDraft, setActorDraft] = useState("");
+  const [actor, setActor] = useState(""); // applied on Enter/blur, so we don't refetch on every keystroke
+  const filters: AuditFilters = { action: action || undefined, actor: actor || undefined };
+  const audit = useAudit(scope, filters);
+  const active = Boolean(action || actor);
+
+  const applyActor = () => setActor(actorDraft.trim());
+  const clear = () => {
+    setAction("");
+    setActorDraft("");
+    setActor("");
+  };
+
+  const controls = (
+    <Stack direction="row" sx={{ gap: 1.5, mb: 2, flexWrap: "wrap", alignItems: "center" }}>
+      <TextField
+        select
+        size="small"
+        label="Activity"
+        value={action}
+        onChange={(e) => setAction(e.target.value)}
+        sx={{ minWidth: 180 }}
+      >
+        {ACTION_FILTERS.map((o) => (
+          <MenuItem key={o.value} value={o.value}>
+            {o.label}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField
+        size="small"
+        label="Who (email)"
+        value={actorDraft}
+        onChange={(e) => setActorDraft(e.target.value)}
+        onBlur={applyActor}
+        onKeyDown={(e) => e.key === "Enter" && applyActor()}
+        sx={{ minWidth: 200 }}
+      />
+      {active && (
+        <Button size="small" onClick={clear}>
+          Clear
+        </Button>
+      )}
+      <Box sx={{ flexGrow: 1 }} />
+      <Button
+        size="small"
+        variant="outlined"
+        startIcon={<FileDownloadOutlined />}
+        onClick={() => void exportAuditCsv(scope, filters)}
+      >
+        Export CSV
+      </Button>
+    </Stack>
+  );
+
+  if (audit.isLoading) return <>{controls}<Loading /></>;
+  if (audit.error) return <>{controls}<Alert severity="error">{audit.error.message}</Alert></>;
   const events = audit.data?.pages.flat() ?? [];
   if (events.length === 0) {
     return (
-      <Typography color="text.secondary" variant="body2">
-        No activity recorded yet.
-      </Typography>
+      <>
+        {controls}
+        <Typography color="text.secondary" variant="body2">
+          {active ? "No activity matches these filters." : "No activity recorded yet."}
+        </Typography>
+      </>
     );
   }
   return (
     <>
+      {controls}
       <Table size="small">
         <TableHead>
           <TableRow>
