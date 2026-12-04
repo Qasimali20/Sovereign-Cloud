@@ -78,8 +78,8 @@ def _settings(db: Session):
 def package_view(p: Package) -> dict:
     return {"id": p.id, "name": p.name, "price_paisa": p.price_paisa, "credit_paisa": p.credit_paisa,
             "bonus_credit_paisa": p.bonus_credit_paisa, "validity_days": p.validity_days,
-            "price": money.format_rupees(p.price_paisa),
-            "credit": money.format_rupees(p.credit_paisa + p.bonus_credit_paisa)}
+            "price": money.format_rupees_whole(p.price_paisa),
+            "credit": money.format_rupees_whole(p.credit_paisa + p.bonus_credit_paisa)}
 
 
 def line_view(ol: OrderLine) -> dict:

@@ -51,3 +51,11 @@ def format_rupees(paisa: int) -> str:
     sign = "-" if paisa < 0 else ""
     rupees, sub = divmod(abs(paisa), PAISA_PER_RUPEE)
     return f"{sign}Rs {rupees:,}.{sub:02d}"
+
+
+def format_rupees_whole(paisa: int) -> str:
+    """Display helper without the sub-rupee part: 500000 -> 'Rs 5,000'. For round amounts like the standard
+    package prices, where the trailing '.00' is just noise. Never used for calculation."""
+    sign = "-" if paisa < 0 else ""
+    rupees = abs(paisa) // PAISA_PER_RUPEE
+    return f"{sign}Rs {rupees:,}"

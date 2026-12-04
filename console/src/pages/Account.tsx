@@ -864,7 +864,7 @@ function CustomCalculator({ method, onBuy, busy }: { method: PaymentMethod; onBu
   );
 }
 
-function AddCredit({ packages }: { packages: Package[] }) {
+function AddCredit({ packages, hasPending }: { packages: Package[]; hasPending: boolean }) {
   const place = usePlaceOrder();
   const slowPlace = useSlowPending(place.isPending);
   const [method, setMethod] = useState<PaymentMethod>("bank_transfer");
@@ -873,6 +873,18 @@ function AddCredit({ packages }: { packages: Package[] }) {
   useEffect(() => {
     if (plan) planStore.clear();
   }, [plan]);
+
+  // Only one open order at a time: while one is awaiting payment, point back to it (shown above) instead of
+  // re-listing every package below the payment panel, which is what made buying feel cluttered.
+  if (hasPending) {
+    return (
+      <Panel title="Add credit">
+        <Alert severity="info">
+          You have an order awaiting payment, shown above. Pay it or cancel it before starting another top-up.
+        </Alert>
+      </Panel>
+    );
+  }
 
   return (
     <>
@@ -1036,7 +1048,7 @@ export function Account() {
             <Tab label={`Orders${orderList.length ? ` (${orderList.length})` : ""}`} />
           </Tabs>
 
-          {tab === 0 && <AddCredit packages={packages ?? []} />}
+          {tab === 0 && <AddCredit packages={packages ?? []} hasPending={Boolean(pending)} />}
           {tab === 1 && <UsageDashboard />}
           {tab === 2 &&
             (orderList.length > 0 ? (
