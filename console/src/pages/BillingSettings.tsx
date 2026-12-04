@@ -1,5 +1,8 @@
 import AddOutlined from "@mui/icons-material/AddOutlined";
+import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
+import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
+import EditOutlined from "@mui/icons-material/EditOutlined";
 import {
   Alert,
   Box,
@@ -170,12 +173,43 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
 // Packages
 // ------------------------------------------------------------------------------------------------------------
 
-function CreatePackageDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function blankForm() {
+  return { name: "", price: "", credit: "", bonus: "", validity: "", sort: "0" };
+}
+
+function formFor(pkg: AdminPackage) {
+  return {
+    name: pkg.name,
+    price: toRupees(pkg.price_paisa),
+    credit: toRupees(pkg.credit_paisa),
+    bonus: pkg.bonus_credit_paisa ? toRupees(pkg.bonus_credit_paisa) : "",
+    validity: pkg.validity_days == null ? "" : String(pkg.validity_days),
+    sort: String(pkg.sort_order),
+  };
+}
+
+/** Create a new package (edit = null) or edit an existing one (edit = the package). */
+function PackageDialog({
+  open,
+  edit,
+  onClose,
+}: {
+  open: boolean;
+  edit: AdminPackage | null;
+  onClose: () => void;
+}) {
   const create = useCreatePackage();
-  const [form, setForm] = useState({ name: "", price: "", credit: "", bonus: "", validity: "", sort: "0" });
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const update = useUpdatePackage();
+  const [form, setForm] = useState(blankForm);
+  // Re-seed the form whenever the dialog opens for a different package (or for a fresh create).
+  useEffect(() => {
+    if (open) setForm(edit ? formFor(edit) : blankForm());
+  }, [open, edit]);
+
+  const set = (k: keyof ReturnType<typeof blankForm>) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
-  const ready = form.name.trim() && Number(form.price) > 0 && Number(form.credit) > 0;
+  const ready = Boolean(form.name.trim()) && Number(form.price) > 0 && Number(form.credit) > 0;
+  const mutation = edit ? update : create;
 
   const submit = () => {
     const body: PackageBody = {
@@ -186,16 +220,17 @@ function CreatePackageDialog({ open, onClose }: { open: boolean; onClose: () => 
       validity_days: form.validity ? Math.round(Number(form.validity)) : null,
       sort_order: Math.round(Number(form.sort)) || 0,
     };
-    create.mutate(body, { onSuccess: onClose });
+    if (edit) update.mutate({ id: edit.id, patch: body }, { onSuccess: onClose });
+    else create.mutate(body, { onSuccess: onClose });
   };
 
   return (
-    <Dialog open={open} onClose={create.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>New package</DialogTitle>
+    <Dialog open={open} onClose={mutation.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>{edit ? `Edit ${edit.name}` : "New package"}</DialogTitle>
       <DialogContent>
-        {create.isError && (
+        {mutation.isError && (
           <Alert severity="error" sx={{ mb: 2 }}>
-            {errorText(create.error)}
+            {errorText(mutation.error)}
           </Alert>
         )}
         <Grid container spacing={2} sx={{ mt: 0 }}>
@@ -220,11 +255,11 @@ function CreatePackageDialog({ open, onClose }: { open: boolean; onClose: () => 
         </Grid>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} disabled={create.isPending}>
+        <Button onClick={onClose} disabled={mutation.isPending}>
           Cancel
         </Button>
-        <Button variant="contained" disabled={!ready || create.isPending} onClick={submit}>
-          Create
+        <Button variant="contained" disabled={!ready || mutation.isPending} onClick={submit}>
+          {edit ? "Save changes" : "Create"}
         </Button>
       </DialogActions>
     </Dialog>
@@ -234,9 +269,22 @@ function CreatePackageDialog({ open, onClose }: { open: boolean; onClose: () => 
 function PackagesTable() {
   const { data: packages } = useAdminPackages();
   const toggle = useUpdatePackage();
+  const reorder = useUpdatePackage();
   const remove = useDeletePackage();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<AdminPackage | null>(null);
   if (!packages) return <Loading />;
+
+  // Reorder by swapping the sort_order of a package with its neighbour in the displayed order. If two
+  // packages share a sort_order the swap gives the moved one a distinct slot so the move still sticks.
+  const move = (index: number, delta: -1 | 1) => {
+    const a = packages[index];
+    const b = packages[index + delta];
+    if (!a || !b) return;
+    const aSort = a.sort_order === b.sort_order ? b.sort_order + delta : b.sort_order;
+    reorder.mutate({ id: a.id, patch: { sort_order: aSort } });
+    reorder.mutate({ id: b.id, patch: { sort_order: a.sort_order } });
+  };
 
   return (
     <Panel
@@ -248,9 +296,9 @@ function PackagesTable() {
         </Button>
       }
     >
-      {remove.isError && (
+      {(remove.isError || reorder.isError) && (
         <Alert severity="error" sx={{ mb: 2 }}>
-          {errorText(remove.error)}
+          {errorText(remove.error ?? reorder.error)}
         </Alert>
       )}
       {packages.length === 0 ? (
@@ -261,6 +309,7 @@ function PackagesTable() {
         <Table size="small">
           <TableHead>
             <TableRow>
+              <TableCell sx={{ width: 72 }}>Order</TableCell>
               <TableCell>Name</TableCell>
               <TableCell align="right">Price</TableCell>
               <TableCell align="right">Credit</TableCell>
@@ -269,8 +318,26 @@ function PackagesTable() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {packages.map((pkg: AdminPackage) => (
+            {packages.map((pkg: AdminPackage, index: number) => (
               <TableRow key={pkg.id}>
+                <TableCell>
+                  <IconButton
+                    size="small"
+                    aria-label="Move package up"
+                    disabled={index === 0 || reorder.isPending}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUpwardOutlined fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    aria-label="Move package down"
+                    disabled={index === packages.length - 1 || reorder.isPending}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDownwardOutlined fontSize="small" />
+                  </IconButton>
+                </TableCell>
                 <TableCell>
                   {pkg.name}
                   {!pkg.is_active && <Chip size="small" label="Hidden" sx={{ ml: 1 }} />}
@@ -290,6 +357,13 @@ function PackagesTable() {
                 <TableCell align="right">
                   <IconButton
                     size="small"
+                    aria-label="Edit package"
+                    onClick={() => setEditing(pkg)}
+                  >
+                    <EditOutlined fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
                     aria-label="Delete package"
                     disabled={remove.isPending}
                     onClick={() => remove.mutate(pkg.id)}
@@ -302,7 +376,8 @@ function PackagesTable() {
           </TableBody>
         </Table>
       )}
-      <CreatePackageDialog open={creating} onClose={() => setCreating(false)} />
+      <PackageDialog open={creating} edit={null} onClose={() => setCreating(false)} />
+      <PackageDialog open={editing !== null} edit={editing} onClose={() => setEditing(null)} />
     </Panel>
   );
 }
