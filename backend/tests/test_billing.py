@@ -180,17 +180,24 @@ def test_trial_key_public_vs_company_domain() -> None:
     assert ledger.trial_key("Alice@Gmail.com") == "alice@gmail.com"
     assert ledger.trial_key("bob@gmail.com") != ledger.trial_key("alice@gmail.com")
     assert ledger.trial_key("a@acme.com") == "acme.com" == ledger.trial_key("b@acme.com")
+    # An individual account is keyed per person even on a company domain, so two individuals on the same
+    # company domain each get their own trial.
+    assert ledger.trial_key("a@acme.com", "individual") == "a@acme.com"
+    assert ledger.trial_key("a@acme.com", "individual") != ledger.trial_key("b@acme.com", "individual")
+    # A business on the same domain is still one trial per company.
+    assert ledger.trial_key("a@acme.com", "business") == "acme.com"
 
 
 def test_trial_is_per_person_on_public_domains_but_per_company_otherwise() -> None:
     db = _session()
     settings = _settings(db)
 
-    def activate(slug: str, email: str, phone: str = "") -> int:
+    def activate(slug: str, email: str, phone: str = "", account_type: str = "business") -> int:
         org = Organization(name=slug, slug=slug, activation_status="activated")
         db.add(org)
         db.flush()
-        grant = ledger.grant_trial(db, org, settings, email_domain=ledger.trial_key(email), phone=phone)
+        grant = ledger.grant_trial(db, org, settings,
+                                   email_domain=ledger.trial_key(email, account_type), phone=phone)
         db.flush()
         return grant.amount_paisa if grant else 0
 
@@ -198,9 +205,12 @@ def test_trial_is_per_person_on_public_domains_but_per_company_otherwise() -> No
     assert activate("p1", "alice@gmail.com") == settings.trial_amount_paisa
     assert activate("p2", "bob@gmail.com") == settings.trial_amount_paisa
     assert activate("p3", "alice@gmail.com") == 0
-    # Same company domain: only the first gets a trial.
+    # Same company domain: only the first business gets a trial.
     assert activate("c1", "x@acme.com") == settings.trial_amount_paisa
     assert activate("c2", "y@acme.com") == 0
+    # But an individual on that same company domain still gets their own per-person trial.
+    assert activate("i1", "z@acme.com", account_type="individual") == settings.trial_amount_paisa
+    assert activate("i2", "z@acme.com", account_type="individual") == 0  # same person twice: no
     # Phone also dedups an individual across addresses.
     assert activate("ph1", "z@acme2.com", phone="+92300") == settings.trial_amount_paisa
     assert activate("ph2", "other@acme3.com", phone="+92300") == 0
