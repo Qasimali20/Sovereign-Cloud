@@ -71,6 +71,10 @@ class User(Base):
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # A TMC staff role that may work the payment-verification queue without full platform admin.
     is_payment_reviewer: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # A per-member spend allocation (budget) in paisa, set by an org admin. None = no cap (admins/owners see
+    # and spend against the whole organisation balance). A member with an allocation sees only their own
+    # allocation and usage, and their metered calls are blocked once they have spent it.
+    allocation_paisa: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # Set when someone else chose the password (new user, reset): the console asks for a new one first.
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Tokens issued before this moment are rejected, so a password change signs out every other session.

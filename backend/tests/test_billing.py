@@ -217,3 +217,42 @@ def test_seed_default_packages_is_idempotent_and_skips_when_present() -> None:
     # Running again adds nothing; a catalogue that already has a package is left untouched.
     assert app_settings.seed_default_packages(db) == 0
     assert db.scalar(select(func.count()).select_from(Package)) == len(app_settings.DEFAULT_PACKAGES)
+
+
+def test_member_allocation_scopes_spend_and_caps_usage() -> None:
+    from app import inference_billing
+    from app.models import Project, Resource
+
+    db = _session()
+    org = Organization(name="Acme", slug="acme", customer_id="TMC-C-000001", activation_status="activated")
+    db.add(org)
+    db.flush()
+    member = User(organization_id=org.id, email="m@acme.test", name="Member", password_hash="x",
+                  role="member", allocation_paisa=10_000)  # Rs 100 budget
+    admin = User(organization_id=org.id, email="a@acme.test", name="Admin", password_hash="x", role="admin")
+    db.add_all([member, admin])
+    db.flush()
+    project = Project(organization_id=org.id, name="p", namespace="tap-acme-p-1")
+    db.add(project)
+    db.flush()
+    # A resource the member created, and one the admin created.
+    mine = Resource(project_id=project.id, kind="llm", name="m-llm", k8s_name="m", namespace="n",
+                    spec={"model": "x"}, created_by=member.id)
+    theirs = Resource(project_id=project.id, kind="llm", name="a-llm", k8s_name="a", namespace="n",
+                      spec={"model": "x"}, created_by=admin.id)
+    db.add_all([mine, theirs])
+    db.flush()
+    ledger.add_entry(db, org, ledger.TOPUP, 1_000_000)  # fund the org well above any buffer
+
+    # Spend on the member's resource counts against their allocation; the admin's resource does not.
+    ledger.record_usage(db, org, amount_paisa=4_000, api_key_id=mine.id)
+    ledger.record_usage(db, org, amount_paisa=9_000, api_key_id=theirs.id)
+    assert ledger.member_spend_paisa(db, member.id) == 4_000
+    assert ledger.member_spend_paisa(db, admin.id) == 9_000
+    assert inference_billing.member_cap_reached(db, mine) is False  # 4,000 < 10,000
+
+    # Push the member over their allocation: their endpoint is now blocked, the admin's is not.
+    ledger.record_usage(db, org, amount_paisa=7_000, api_key_id=mine.id)  # member total 11,000 >= 10,000
+    assert inference_billing.member_cap_reached(db, mine) is True
+    assert inference_billing.balance_exhausted(db, mine) is True   # capped member
+    assert inference_billing.balance_exhausted(db, theirs) is False  # admin: only the org balance matters

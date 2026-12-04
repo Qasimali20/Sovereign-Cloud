@@ -9,7 +9,7 @@ import time
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import AppSettings, LedgerEntry, Order, Organization, TrialGrant
+from app.models import AppSettings, LedgerEntry, Order, Organization, Resource, TrialGrant
 
 TOPUP = "topup"
 TRIAL = "trial"
@@ -126,29 +126,52 @@ def ever_credited(db: Session, org: Organization) -> bool:
     return (_sum(db, org.id, TOPUP) + _sum(db, org.id, TRIAL)) > 0
 
 
-def spend_since_paisa(db: Session, org_id: str, since: float) -> int:
-    """Total spend (as a positive number) since a moment, for the burn-rate estimate."""
+def member_api_key_ids(db: Session, user_id: str) -> list[str]:
+    """The resource (API key) ids a user created — how a member's own usage is attributed."""
+    return list(db.scalars(select(Resource.id).where(Resource.created_by == user_id)))
+
+
+def _usage_clauses(org_id: str, restrict_keys: list[str] | None):
+    clauses = [LedgerEntry.organization_id == org_id, LedgerEntry.type == USAGE]
+    if restrict_keys is not None:  # a member view: only their own API keys ([] → nothing)
+        clauses.append(LedgerEntry.api_key_id.in_(restrict_keys))
+    return clauses
+
+
+def member_spend_paisa(db: Session, user_id: str) -> int:
+    """Total spend (positive) on the resources a member created — what counts against their allocation."""
+    keys = member_api_key_ids(db, user_id)
+    if not keys:
+        return 0
     stmt = select(func.coalesce(func.sum(-LedgerEntry.amount_paisa), 0)).where(
-        LedgerEntry.organization_id == org_id, LedgerEntry.type == USAGE, LedgerEntry.created_at >= since)
+        LedgerEntry.type == USAGE, LedgerEntry.api_key_id.in_(keys))
     return int(db.scalar(stmt) or 0)
 
 
-def _spend_grouped(db: Session, org_id: str, column):
+def spend_since_paisa(db: Session, org_id: str, since: float, restrict_keys: list[str] | None = None) -> int:
+    """Total spend (as a positive number) since a moment, for the burn-rate estimate. `restrict_keys` scopes
+    it to a member's own API keys."""
+    stmt = select(func.coalesce(func.sum(-LedgerEntry.amount_paisa), 0)).where(
+        *_usage_clauses(org_id, restrict_keys), LedgerEntry.created_at >= since)
+    return int(db.scalar(stmt) or 0)
+
+
+def _spend_grouped(db: Session, org_id: str, column, restrict_keys: list[str] | None = None):
     """Usage grouped by a column (model or API key): (key, spend_paisa, tokens_in, tokens_out)."""
     stmt = (select(column, func.coalesce(func.sum(-LedgerEntry.amount_paisa), 0),
                    func.coalesce(func.sum(LedgerEntry.tokens_in), 0),
                    func.coalesce(func.sum(LedgerEntry.tokens_out), 0))
-            .where(LedgerEntry.organization_id == org_id, LedgerEntry.type == USAGE)
+            .where(*_usage_clauses(org_id, restrict_keys))
             .group_by(column).order_by(func.sum(-LedgerEntry.amount_paisa).desc()))
     return [(k, int(s), int(ti), int(to)) for k, s, ti, to in db.execute(stmt).all()]
 
 
-def spend_by_model(db: Session, org_id: str):
-    return _spend_grouped(db, org_id, LedgerEntry.model_id)
+def spend_by_model(db: Session, org_id: str, restrict_keys: list[str] | None = None):
+    return _spend_grouped(db, org_id, LedgerEntry.model_id, restrict_keys)
 
 
-def spend_by_api_key(db: Session, org_id: str):
-    return _spend_grouped(db, org_id, LedgerEntry.api_key_id)
+def spend_by_api_key(db: Session, org_id: str, restrict_keys: list[str] | None = None):
+    return _spend_grouped(db, org_id, LedgerEntry.api_key_id, restrict_keys)
 
 
 # Low-balance alert levels, most severe last. The customer sets a threshold; 20% of it is the "critical"
