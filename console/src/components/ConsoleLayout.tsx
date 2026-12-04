@@ -117,7 +117,7 @@ function Section({ title }: { title: string }) {
 function Navigation() {
   const { data: me } = useMe();
   return (
-    <Box sx={{ overflowY: "auto", pb: 3 }}>
+    <Box component="nav" aria-label="Primary" sx={{ overflowY: "auto", pb: 3 }}>
       <List dense disablePadding sx={{ pt: 1 }}>
         <NavItem label="Home" icon={HomeOutlined} to="/" />
         <NavItem label="All products" icon={AppsOutlined} to="/products" />
@@ -427,6 +427,25 @@ export function ConsoleLayout() {
   const { project } = useProject();
   return (
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
+      {/* Skip link (WCAG 2.4.1): hidden until focused, lets keyboard users jump past the nav to the page. */}
+      <Box
+        component="a"
+        href="#main-content"
+        sx={{
+          position: "absolute",
+          left: 8,
+          top: -40,
+          zIndex: (t) => t.zIndex.drawer + 2,
+          px: 2,
+          py: 1,
+          borderRadius: 1,
+          bgcolor: brand.hero,
+          color: brand.heroText,
+          "&:focus": { top: 8 },
+        }}
+      >
+        Skip to content
+      </Box>
       <AppBar position="fixed" color="inherit" sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: `1px solid ${brand.line}` }}>
         <Toolbar variant="dense" sx={{ minHeight: 56, gap: 1 }}>
           <TmcLogo height={24} />
@@ -456,7 +475,7 @@ export function ConsoleLayout() {
         <Toolbar variant="dense" sx={{ minHeight: 56 }} />
         <Navigation />
       </Drawer>
-      <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 4 }, pt: 10, pb: 6 }}>
+      <Box component="main" id="main-content" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 4 }, pt: 10, pb: 6 }}>
         <Box sx={{ maxWidth: 1180, mx: "auto" }}>
           <StatusBanner />
           {project ? <Outlet /> : <BrandedLoader variant="fullscreen" message="Loading your console…" />}
