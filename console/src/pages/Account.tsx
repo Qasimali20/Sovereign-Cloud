@@ -288,9 +288,17 @@ function AlertThresholdSetter({ usage }: { usage: PrepaidUsage }) {
 }
 
 function UsageDashboard() {
-  const { data: usage, isLoading } = useBalanceUsage();
+  const { data: usage, isLoading, isError, error } = useBalanceUsage();
   const { data: me } = useMe();
   const isAdmin = me?.role === "admin";
+
+  if (isError) {
+    return (
+      <Panel title="Usage">
+        <Alert severity="error">{errorText(error)}</Alert>
+      </Panel>
+    );
+  }
 
   if (isLoading || !usage) {
     return (
