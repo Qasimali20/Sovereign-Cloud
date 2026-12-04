@@ -137,6 +137,7 @@ export interface ProofBody {
   note?: string;
   files?: string[];
   wht_amount_paisa?: number;
+  wht_certificate_file?: string;
 }
 
 /** An uploaded proof file as the upload endpoint returns it: the opaque storage key plus display metadata. */
