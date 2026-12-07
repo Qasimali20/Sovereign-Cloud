@@ -77,6 +77,7 @@ class Model(BaseModel):
     kind: Literal["chat", "embedding"] = "chat"
     vision: bool = False  # chat models: accepts images in messages
     dimensions: int | None = None  # embedding models: full vector size (Matryoshka: shorter prefixes are valid)
+    enabled: bool = True  # hidden from the tenant catalogue and auto-provisioning when false; config is kept
     price_per_million: TokenPrices
     upstream: Upstream
 
@@ -102,7 +103,14 @@ class Catalog(BaseModel):
         return next((p for p in plans if p.id == plan_id), None)
 
     def model(self, model_id: str) -> Model | None:
+        # Resolves any model by id, enabled or not, so an endpoint already created for a now-hidden model
+        # keeps working (status, pricing, inference). Hiding only affects what tenants can newly create.
         return next((m for m in self.models if m.id == model_id), None)
+
+    @property
+    def enabled_models(self) -> list[Model]:
+        """Models offered to tenants: the catalogue minus anything hidden with enabled: false."""
+        return [m for m in self.models if m.enabled]
 
     def public(self) -> dict:
         return {
@@ -110,7 +118,7 @@ class Catalog(BaseModel):
             "flavours": [f.model_dump() for f in self.flavours],
             "database_plans": [p.model_dump() for p in self.database_plans],
             "vector_plans": [p.model_dump() for p in self.vector_plans],
-            "models": [m.public() for m in self.models],
+            "models": [m.public() for m in self.enabled_models],
             "price_book": {k: v.model_dump() for k, v in self.price_book.items()},
             "hours_per_month": HOURS_PER_MONTH,
         }

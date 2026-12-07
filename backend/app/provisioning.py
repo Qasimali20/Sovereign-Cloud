@@ -46,7 +46,7 @@ def default_provision(platform: Platform):
 
     def provision(db: Session, org: Organization) -> None:
         project = _ensure_project(db, platform, org)
-        for model in platform.catalog.models:
+        for model in platform.catalog.enabled_models:
             name = _endpoint_name(model.id)
             already = db.scalar(select(Resource).where(
                 Resource.project_id == project.id, Resource.kind == "llm",

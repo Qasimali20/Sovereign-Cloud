@@ -29,6 +29,6 @@ def pricing(request: Request, db: DB) -> dict:
     models = [
         {"id": m.id, "name": m.name, "params": m.params, "kind": m.kind,
          "input_per_million": m.price_per_million.input, "output_per_million": m.price_per_million.output}
-        for m in catalog.models
+        for m in catalog.enabled_models
     ]
     return {"packages": [_package_view(p) for p in packages], "models": models}
