@@ -45,7 +45,7 @@ export function Login() {
           <TmcLogo inverse height={28} />
         </Box>
         <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1.15, maxWidth: 460 }}>
-          TMC Agent Platform.
+          TMC Agent Platform
         </Typography>
         <Typography sx={{ mt: 2, color: brand.heroMuted, maxWidth: 420 }}>
           Provision compute and managed services on infrastructure you control — through one console.
@@ -61,7 +61,7 @@ export function Login() {
             Sign in to the Console
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>
-            Use your TMC Agent Platform account.
+            Use your TAP account.
           </Typography>
           {error && (
             <Alert severity="error" sx={{ mb: 2 }}>
@@ -100,7 +100,7 @@ export function Login() {
             {busy ? "Signing in…" : "Sign in"}
           </Button>
           <Typography color="text.secondary" sx={{ mt: 3, textAlign: "center" }}>
-            New to TMC Agent Platform?{" "}
+            New to TAP platform?{" "}
             <Link component={RouterLink} to="/signup" underline="hover">
               Create an account
             </Link>
