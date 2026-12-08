@@ -1,0 +1,24 @@
+# System unit for THIS host (repo at /root/sovereign-cloud, run as root, nginx edge).
+# The generic deploy/app/tap-api.service is a *user* unit for the documented ~/tap
+# layout + Caddy flow; this box diverges, so it gets its own concrete unit.
+# Install:
+#   install -m644 deploy/app/tap-api.host.service /etc/systemd/system/tap-api.service
+#   systemctl daemon-reload && systemctl enable --now tap-api
+[Unit]
+Description=TAP control plane API (uvicorn) on 127.0.0.1:5171
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/sovereign-cloud/backend
+EnvironmentFile=/root/sovereign-cloud/backend/.env
+ExecStart=/root/sovereign-cloud/backend/.venv/bin/uvicorn app.main:create_app --factory \
+  --host 127.0.0.1 --port 5171 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
