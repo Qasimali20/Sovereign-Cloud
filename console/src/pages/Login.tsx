@@ -45,7 +45,7 @@ export function Login() {
           <TmcLogo inverse height={28} />
         </Box>
         <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1.15, maxWidth: 460 }}>
-          TMC Agent Platform, engineered for what's next.
+          TMC Agent Platform.
         </Typography>
         <Typography sx={{ mt: 2, color: brand.heroMuted, maxWidth: 420 }}>
           Provision compute and managed services on infrastructure you control — through one console.
