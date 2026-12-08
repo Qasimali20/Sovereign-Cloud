@@ -1,4 +1,4 @@
-// The TAP service catalogue: twenty services across six tiers. Four are live (provisioned through the API);
+// The TAP service catalogue: twenty services across six tiers. one is live (Private LLM Inference, provisioned through the API);
 // the rest have a product page with positioning text and a request-access action.
 
 import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
@@ -49,8 +49,8 @@ export const VM_SERVICE: Service = {
   tagline: "Sovereign virtual machines",
   description: "Ubuntu virtual machines on KubeVirt, reachable over SSH within seconds of creation.",
   icon: DnsOutlined,
-  route: "/vms",
-  live: true,
+  route: "/products/private-vms",
+  live: false,
 };
 
 export const DB_SERVICE: Service = {
@@ -59,8 +59,8 @@ export const DB_SERVICE: Service = {
   tagline: "Fully managed PostgreSQL",
   description: "Highly available three-node PostgreSQL clusters, delivered as an endpoint rather than a server.",
   icon: TableChartOutlined,
-  route: "/databases",
-  live: true,
+  route: "/products/managed-database",
+  live: false,
 };
 
 export const VECTOR_SERVICE: Service = {
@@ -69,8 +69,8 @@ export const VECTOR_SERVICE: Service = {
   tagline: "Managed pgvector similarity search",
   description: "Three-node PostgreSQL clusters with pgvector and HNSW indexes, sized for retrieval workloads.",
   icon: HubOutlined,
-  route: "/vector-databases",
-  live: true,
+  route: "/products/vector-database",
+  live: false,
 };
 
 export const LLM_SERVICE: Service = {
@@ -160,7 +160,7 @@ export const TIERS: Tier[] = [
 ];
 
 export const ALL_SERVICES: Service[] = TIERS.flatMap((t) => t.services);
-export const PINNED: Service[] = [VM_SERVICE, DB_SERVICE, VECTOR_SERVICE, LLM_SERVICE];
+export const PINNED: Service[] = [LLM_SERVICE];
 
 /** A catalogue service's display name from its short name; unknown names are shown as they are. */
 export function serviceName(slug: string): string {
