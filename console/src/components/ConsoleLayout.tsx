@@ -464,7 +464,7 @@ export function ConsoleLayout() {
             <MenuOutlined />
           </IconButton>
           <TmcLogo height={24} />
-          <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink, display: { xs: "none", sm: "block" } }}>Console</Typography>
+          <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink, display: { xs: "none", sm: "block" } }}>TAP</Typography>
           <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center" }}>
             <CustomerIdChip />
             <ProjectPicker />
