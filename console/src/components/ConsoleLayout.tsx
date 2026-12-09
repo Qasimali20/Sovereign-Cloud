@@ -42,7 +42,8 @@ import {
   Typography,
 } from "@mui/material";
 import { useColorScheme } from "@mui/material/styles";
-import { useMemo, useState } from "react";
+import MenuOutlined from "@mui/icons-material/MenuOutlined";
+import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { usePaymentsQueue } from "../api/adminBilling";
@@ -425,6 +426,12 @@ function UserMenu() {
 
 export function ConsoleLayout() {
   const { project } = useProject();
+  const { pathname } = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  // Close the slide-in drawer whenever navigation happens (nav item, search, banner action).
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
   return (
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
       {/* Skip link (WCAG 2.4.1): hidden until focused, lets keyboard users jump past the nav to the page. */}
@@ -448,14 +455,32 @@ export function ConsoleLayout() {
       </Box>
       <AppBar position="fixed" color="inherit" sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: `1px solid ${brand.line}` }}>
         <Toolbar variant="dense" sx={{ minHeight: 56, gap: 1 }}>
+          <IconButton
+            edge="start"
+            onClick={() => setMobileOpen((o) => !o)}
+            aria-label="Open navigation menu"
+            sx={{ display: { xs: "inline-flex", md: "none" }, mr: 0.5 }}
+          >
+            <MenuOutlined />
+          </IconButton>
           <TmcLogo height={24} />
-          <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink }}>Console</Typography>
-          <CustomerIdChip />
-          <ProjectPicker />
+          <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink, display: { xs: "none", sm: "block" } }}>Console</Typography>
+          <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center" }}>
+            <CustomerIdChip />
+            <ProjectPicker />
+          </Box>
           <Box sx={{ flex: 1 }} />
-          <GlobalSearch />
+          <Box sx={{ display: { xs: "none", sm: "block" } }}>
+            <GlobalSearch />
+          </Box>
           <Tooltip title="Help">
-            <IconButton href="/v1/docs" target="_blank" rel="noreferrer" aria-label="API reference">
+            <IconButton
+              href="/v1/docs"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="API reference"
+              sx={{ display: { xs: "none", sm: "inline-flex" } }}
+            >
               <HelpOutlineOutlined fontSize="small" />
             </IconButton>
           </Tooltip>
@@ -464,17 +489,34 @@ export function ConsoleLayout() {
           <UserMenu />
         </Toolbar>
       </AppBar>
-      <Drawer
-        variant="permanent"
-        sx={{
-          width: DRAWER,
-          flexShrink: 0,
-          "& .MuiDrawer-paper": { width: DRAWER, boxSizing: "border-box", borderRight: `1px solid ${brand.line}` },
-        }}
-      >
-        <Toolbar variant="dense" sx={{ minHeight: 56 }} />
-        <Navigation />
-      </Drawer>
+      <Box component="nav" sx={{ width: { md: DRAWER }, flexShrink: { md: 0 } }} aria-label="Primary navigation">
+        {/* Phones & small tablets: slide-in drawer toggled by the hamburger. */}
+        <Drawer
+          variant="temporary"
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+          ModalProps={{ keepMounted: true }}
+          sx={{
+            display: { xs: "block", md: "none" },
+            "& .MuiDrawer-paper": { width: DRAWER, boxSizing: "border-box" },
+          }}
+        >
+          <Toolbar variant="dense" sx={{ minHeight: 56 }} />
+          <Navigation />
+        </Drawer>
+        {/* Desktop: the fixed sidebar. */}
+        <Drawer
+          variant="permanent"
+          open
+          sx={{
+            display: { xs: "none", md: "block" },
+            "& .MuiDrawer-paper": { width: DRAWER, boxSizing: "border-box", borderRight: `1px solid ${brand.line}` },
+          }}
+        >
+          <Toolbar variant="dense" sx={{ minHeight: 56 }} />
+          <Navigation />
+        </Drawer>
+      </Box>
       <Box component="main" id="main-content" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 4 }, pt: 10, pb: 6 }}>
         <Box sx={{ maxWidth: 1180, mx: "auto" }}>
           <StatusBanner />
