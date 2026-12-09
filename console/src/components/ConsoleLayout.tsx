@@ -55,7 +55,6 @@ import { KINDS } from "../kinds";
 import { useProject } from "../project";
 import { ALL_SERVICES, PINNED, TIERS } from "../services";
 import { brand } from "../theme";
-import { TmcLogo } from "./Brand";
 import { NotificationsBell } from "./NotificationsBell";
 import { ThemeToggle } from "./ThemeToggle";
 import { ChangePasswordDialog } from "./Password";
@@ -463,8 +462,13 @@ export function ConsoleLayout() {
           >
             <MenuOutlined />
           </IconButton>
-          <TmcLogo height={24} />
-          <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink, display: { xs: "none", sm: "block" } }}>TAP</Typography>
+          <Typography
+            component="span"
+            aria-label="TAP"
+            sx={{ fontWeight: 800, fontSize: 20, letterSpacing: "0.04em", color: brand.ink }}
+          >
+            TAP
+          </Typography>
           <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center" }}>
             <CustomerIdChip />
             <ProjectPicker />
