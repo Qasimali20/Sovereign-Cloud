@@ -54,7 +54,7 @@ import { useAccessRequestQueue } from "../api/security";
 import { KINDS } from "../kinds";
 import { useProject } from "../project";
 import { ALL_SERVICES, PINNED, TIERS } from "../services";
-import { brand } from "../theme";
+import { brand, tap, tapSx } from "../theme";
 import { TmcLogo } from "./Brand";
 import { NotificationsBell } from "./NotificationsBell";
 import { ChangePasswordDialog } from "./Password";
@@ -159,7 +159,7 @@ function CustomerIdChip() {
         size="small"
         label={data.customer_id}
         variant="outlined"
-        sx={{ ml: 1.5, fontWeight: 600, borderColor: brand.line, color: brand.inkSoft }}
+        sx={{ ml: 1.5, ...tapSx.headerPill }}
       />
     </Tooltip>
   );
@@ -270,7 +270,7 @@ function ProjectPicker() {
         startIcon={<FolderOutlined sx={{ fontSize: 18 }} />}
         endIcon={<ArrowDropDown />}
         onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ borderColor: brand.line, color: brand.ink, fontWeight: 500, ml: 2 }}
+        sx={{ ...tapSx.headerPill, ml: 2 }}
       >
         {project?.name ?? "No project"}
       </Button>
@@ -326,7 +326,7 @@ function GlobalSearch() {
       onChange={(_, value) => value && navigate(value.to)}
       blurOnSelect
       clearOnBlur
-      sx={{ width: { xs: 200, md: 340 } }}
+      sx={{ width: { xs: 200, md: 340 }, ...tapSx.headerSearch }}
       renderInput={(params) => (
         <TextField
           {...params}
@@ -340,7 +340,7 @@ function GlobalSearch() {
                   <Search fontSize="small" />
                 </InputAdornment>
               ),
-              sx: { borderRadius: 5, bgcolor: brand.muted, fontSize: 13.5, "& fieldset": { border: "none" } },
+              sx: { borderRadius: 5, fontSize: 13.5 },
             },
           }}
         />
@@ -452,7 +452,7 @@ export function ConsoleLayout() {
       >
         Skip to content
       </Box>
-      <AppBar position="fixed" color="inherit" sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: `1px solid ${brand.line}` }}>
+      <AppBar position="fixed" color="inherit" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
         <Toolbar variant="dense" sx={{ minHeight: 56, gap: 1 }}>
           <IconButton
             edge="start"
@@ -463,7 +463,7 @@ export function ConsoleLayout() {
             <MenuOutlined />
           </IconButton>
           <TmcLogo height={24} />
-          <Typography sx={{ ml: 1.5, fontSize: 17, color: brand.ink, display: { xs: "none", sm: "block" } }}>Console</Typography>
+          <Typography sx={{ ml: 1.5, fontSize: 17, color: tap.white, display: { xs: "none", sm: "block" } }}>Console</Typography>
           <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center" }}>
             <CustomerIdChip />
             <ProjectPicker />
