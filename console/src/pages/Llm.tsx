@@ -228,7 +228,7 @@ function ApiKeyField({ ep }: { ep: Resource }) {
       {confirming ? (
         <Stack direction="row" sx={{ gap: 1, alignItems: "center", mt: 0.5 }}>
           <Typography variant="caption" color="text.secondary">
-            Rotating replaces this key — the current one stops working at once.
+            Rotating replaces this key, and the current one stops working at once.
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
           <Button size="small" onClick={() => setConfirming(false)} disabled={rotate.isPending}>

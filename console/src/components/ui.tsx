@@ -28,7 +28,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import type { Operation, ResourceStatus } from "../api/types";
@@ -45,6 +45,10 @@ export function PageHeader({
   action?: ReactNode;
   subtitle?: ReactNode;
 }) {
+  // Give each page its own tab title, e.g. "Billing | TAP Console".
+  useEffect(() => {
+    if (typeof title === "string") document.title = `${title} | TAP Console`;
+  }, [title]);
   return (
     <Box sx={{ mb: 3 }}>
       {crumbs && (
@@ -63,7 +67,7 @@ export function PageHeader({
         </Breadcrumbs>
       )}
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 2 }}>
-        <Typography variant="h4" component="h1">
+        <Typography variant="h1" component="h1">
           {title}
         </Typography>
         {action}

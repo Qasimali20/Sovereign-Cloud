@@ -121,7 +121,7 @@ function DatabaseCreateFor({ kind }: { kind: DatabaseKind }) {
             <TextField select label="Plan" value={plan?.id ?? ""} onChange={(e) => setPlanId(e.target.value)}>
               {plans.map((p) => (
                 <MenuItem key={p.id} value={p.id}>
-                  {p.name} — {p.vcpu} vCPU · {p.memory_gb} GB memory · {p.storage_gb} GB SSD
+                  {p.name}: {p.vcpu} vCPU · {p.memory_gb} GB memory · {p.storage_gb} GB SSD
                 </MenuItem>
               ))}
             </TextField>

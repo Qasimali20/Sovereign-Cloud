@@ -438,7 +438,7 @@ function Invitations() {
   return (
     <Panel
       title="Invite colleagues"
-      subtitle="Invited colleagues join this same account and Customer ID — they don't open a separate one."
+      subtitle="Invited colleagues join this same account and Customer ID, so they don't open a separate one."
     >
       {(invite.error || resend.error || revoke.error) && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -534,7 +534,11 @@ export function Organisation() {
   }
   return (
     <>
-      <PageHeader title="Organisation" subtitle={`Users, projects and activity of ${me.organization.name}.`} />
+      <PageHeader
+        crumbs={[{ label: "Home", to: "/" }, { label: "Organisation" }]}
+        title="Organisation"
+        subtitle={`Users, projects and activity of ${me.organization.name}.`}
+      />
       <Users />
       <Invitations />
       <Projects />

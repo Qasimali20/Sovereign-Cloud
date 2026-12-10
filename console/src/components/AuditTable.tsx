@@ -55,6 +55,10 @@ const ACTIONS: Record<string, string> = {
   "organization.create": "Created customer",
   "access_request.create": "Requested access to",
   "access_request.handle": "Handled access request for",
+  "account.signup": "Account created",
+  "account.email_verified": "Email verified",
+  "account.password_reset_requested": "Password reset requested",
+  "account.password_reset": "Password reset",
 };
 
 const VERBS: Record<string, string> = { create: "Created", delete: "Deleted", start: "Started", stop: "Stopped" };

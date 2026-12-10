@@ -187,10 +187,10 @@ export function Playground({ endpoint }: { endpoint: Resource }) {
             <PsychologyOutlined sx={{ fontSize: 36, opacity: 0.6 }} />
             <Typography variant="body2">
               {!ready
-                ? "Deploying model — the Playground opens when it's running."
+                ? "Deploying model: the Playground opens when it's running."
                 : vision
-                  ? "Ask anything, or attach, paste or drop images — responses stream live and are billed per token."
-                  : "Ask the model anything — responses stream live and are billed per token."}
+                  ? "Ask anything, or attach, paste or drop images; responses stream live and are billed per token."
+                  : "Ask the model anything; responses stream live and are billed per token."}
             </Typography>
           </Stack>
         ) : (

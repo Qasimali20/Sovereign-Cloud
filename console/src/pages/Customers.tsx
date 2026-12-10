@@ -57,7 +57,7 @@ function CustomerBillingDialog({ org, onClose }: { org: CustomerOrganization; on
 
   return (
     <Dialog open onClose={adjust.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{org.name} — balance</DialogTitle>
+      <DialogTitle>{org.name}: balance</DialogTitle>
       <DialogContent>
         {isLoading || !billing ? (
           <Loading />

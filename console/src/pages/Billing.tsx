@@ -86,7 +86,7 @@ export function Billing() {
           </Stack>
           <Typography sx={{ fontSize: 36, fontWeight: 700, color: brand.green }}>{rupees(usage.total)}</Typography>
           <Typography variant="body2" sx={{ color: brand.heroSubtle, mb: 2 }}>
-            One bill — networking, compute and AI, consolidated.
+            One bill: networking, compute and AI, consolidated.
           </Typography>
           <ProportionBar tiers={tiers} />
           <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 3 }}>
@@ -98,7 +98,7 @@ export function Billing() {
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 6 }}>
           {network && (
-            <TierCard icon={<ShieldOutlined />} title={network.name} subtitle="Before the machines — the edge your traffic passes through" total={network.total}>
+            <TierCard icon={<ShieldOutlined />} title={network.name} subtitle="Before the machines: the edge your traffic passes through" total={network.total}>
               {network.lines.map((l) => (
                 <Line key={l.name} name={l.name} detail={l.detail} amount={l.monthly} />
               ))}
@@ -107,13 +107,13 @@ export function Billing() {
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           {core && (
-            <TierCard icon={<StorageOutlined />} title={core.name} subtitle="The machines themselves — Kubernetes and the nodes running your environment" total={core.total}>
+            <TierCard icon={<StorageOutlined />} title={core.name} subtitle="The machines themselves: Kubernetes and the nodes running your environment" total={core.total}>
               {core.lines.map((l) => (
                 <Line key={l.name} name={l.name} detail={l.detail} amount={l.monthly} />
               ))}
             </TierCard>
           )}
-          <TierCard icon={<WorkOutlineOutlined />} title="Workloads" subtitle="Inside the machines — what you actually run, metered live" total={usage.workloads.total}>
+          <TierCard icon={<WorkOutlineOutlined />} title="Workloads" subtitle="Inside the machines: what you actually run, metered live" total={usage.workloads.total}>
             <Line
               name="Compute & database usage"
               detail={`${hours(compute.reduce((s, c) => s + c.vcpu_hours, 0))} vCPU-hours · ${hours(
@@ -124,7 +124,7 @@ export function Billing() {
             <Line name="Private LLM inference" detail="per token, across model endpoints" amount={usage.workloads.llm} />
             <Box sx={{ mt: 1.5, p: 1.5, borderRadius: 1.5, bgcolor: brand.greenSoft }}>
               <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                LLM inference — tokens consumed
+                LLM inference: tokens consumed
               </Typography>
               <Stack direction="row" sx={{ gap: 4 }}>
                 {[

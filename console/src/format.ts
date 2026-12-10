@@ -1,13 +1,11 @@
 const whole = new Intl.NumberFormat("en-PK", { maximumFractionDigits: 0 });
 const two = new Intl.NumberFormat("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const three = new Intl.NumberFormat("en-PK", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
-const four = new Intl.NumberFormat("en-PK", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 
-/** Rupees, with precision that suits the amount: Rs 139,149 · Rs 18.37 · Rs 0.1111. */
+/** Rupees in one format everywhere: Rs 1,234.56, Rs 18.37, Rs 0.00. Below a paisa shows "< Rs 0.01". */
 export function rupees(value: number): string {
-  if (Math.abs(value) >= 1000) return `Rs ${whole.format(value)}`;
-  if (Math.abs(value) >= 1) return `Rs ${two.format(value)}`;
-  return `Rs ${four.format(value)}`;
+  if (value !== 0 && Math.abs(value) < 0.01) return "< Rs 0.01";
+  return `Rs ${two.format(value)}`;
 }
 
 export function rupeesWhole(value: number): string {
@@ -22,8 +20,9 @@ export function count(value: number): string {
   return whole.format(value);
 }
 
+/** Short context label: 32,768 tokens -> "32K" (floor, so it never rounds 32,768 up to 33K). */
 export function contextLabel(tokens: number): string {
-  return tokens >= 1000 ? `${Math.round(tokens / 1000)}K` : String(tokens);
+  return tokens >= 1000 ? `${Math.floor(tokens / 1000)}K` : String(tokens);
 }
 
 export function dateTime(unixSeconds: number): string {
