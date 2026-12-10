@@ -286,6 +286,8 @@ export function Playground({ endpoint }: { endpoint: Resource }) {
           onChange={(e) => setDraft(e.target.value)}
           onPaste={onPaste}
           disabled={!ready}
+          fullWidth
+          sx={{ flex: 1 }}
           multiline
           maxRows={5}
           onKeyDown={(e) => {

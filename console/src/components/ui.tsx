@@ -199,6 +199,7 @@ export function CopyField({ label, value, secret = false }: { label: string; val
     <TextField
       label={label}
       value={shown ? value : "•".repeat(Math.min(28, value.length))}
+      fullWidth
       sx={{ mb: 1.5, "& input": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 13 } }}
       slotProps={{
         input: {
