@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing | TAP, TMC Agent Platform</title>
+<meta name="description" content="Simple prepaid pricing in rupees for TAP.">
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+html,body{margin:0;padding:0}
+html{scroll-behavior:smooth}
+section[id]{scroll-margin-top:76px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+
+body{margin:0;background:#FFFFFF}
+a{color:#333333}a:hover{color:#333333}
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px;box-sizing:border-box}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.skip{position:absolute;left:16px;top:-60px;z-index:50;padding:12px 18px;border-radius:8px;background:#8AC441;color:#242424 !important;font-weight:700;text-decoration:none;transition:top .15s ease}
+.skip:focus{top:12px}
+main:focus{outline:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;min-height:48px;padding:0 24px;border-radius:8px;font-family:inherit;font-weight:700;font-size:16px;line-height:1;text-decoration:none;box-sizing:border-box;cursor:pointer;border:none;transition:background-color .2s ease,color .2s ease,transform .2s ease}
+.btn:active{transform:translateY(1px)}
+.btn-green{background:#8AC441;color:#242424}.btn-green:hover{background:#9BD152;color:#242424}
+.btn-dark{background:#242424;color:#FFFFFF}.btn-dark:hover{background:#000000;color:#FFFFFF}
+.btn-ghost{background:transparent;color:#333333;box-shadow:inset 0 0 0 1.5px #333333}.btn-ghost:hover{background:#333333;color:#FFFFFF}
+.btn-ghost-light{background:rgba(255,255,255,0.04);color:#FFFFFF;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,0.7)}.btn-ghost-light:hover{background:rgba(255,255,255,0.12);color:#FFFFFF}
+.sec{padding-top:80px;padding-bottom:80px}
+.h2{margin:0;font-size:40px;line-height:1.1;letter-spacing:-0.015em;font-weight:700;color:#242424;text-wrap:balance}
+.lead{margin:0;max-width:34em;font-size:18px;line-height:1.6;color:#333333;text-wrap:pretty}
+h1,.h2,.h1x{font-family:'Red Hat Display',system-ui,sans-serif}
+h3,h4{color:#242424}
+.nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background-color .3s ease,border-color .3s ease}
+.nav-top{background:rgba(36,36,36,0.55);border-bottom:1px solid rgba(255,255,255,0.10)}
+.nav-solid{background:rgba(36,36,36,0.94);border-bottom:1px solid rgba(255,255,255,0.12)}
+.navlinks a:not(.btn):hover,.flinks a:hover{color:#8AC441 !important}
+.menubtn{display:none !important}
+.mpanel{display:none !important}
+.faq summary{list-style:none;cursor:pointer}
+.faq summary::-webkit-details-marker{display:none}
+.faq .pm{transition:transform .25s ease}
+.faq details[open] .pm{transform:rotate(45deg)}
+.faq details[open] summary{color:#000000}
+summary:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #8AC441;outline-offset:3px}
+.lift{transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.lift:hover{transform:translateY(-4px);box-shadow:0 18px 40px -18px rgba(36,36,36,0.28)}
+.ctapanel .glow{animation:breathe 9s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.75}50%{opacity:1}}
+@supports (animation-timeline: view()){
+.rv{animation:rv linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+@keyframes rv{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+}
+@media (max-width:900px){
+.navlinks{display:none !important}
+.menubtn{display:inline-flex !important}
+.mpanel{display:flex !important}
+.g1{grid-template-columns:minmax(0,1fr) !important}
+.fgrid{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+.sec{padding-top:64px;padding-bottom:64px}
+.h2{font-size:32px}
+}
+@media (max-width:760px){
+.card{padding:24px !important}
+.ctapanel{padding:32px 20px !important}
+.fgrid{grid-template-columns:minmax(0,1fr) !important}
+.h1{font-size:46px !important}
+}
+@media (prefers-reduced-motion: reduce){
+.rv,.ctapanel .glow,.lift{animation:none !important;transition:none !important}
+.lift:hover{transform:none}
+}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.est{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px 48px;align-items:center;padding:28px 36px;border-radius:16px;background:#F6F6F7}
+.packs2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:16px}
+.pk2{position:relative;display:grid;grid-row:span 6;grid-template-rows:subgrid;row-gap:16px;padding:28px;border-radius:16px;background:#FFFFFF;box-shadow:inset 0 0 0 1px #E6E7E8;transition:box-shadow .3s ease}
+.pk2 .r-head{padding-bottom:4px}
+.pk2 .r-price{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.pk2 .r-buy{align-self:end;margin-top:8px}
+.pk2.fit{box-shadow:inset 0 0 0 2px #8AC441}
+.recpill{position:absolute;top:-12px;left:28px;padding:4px 10px;border-radius:999px;background:#242424;color:#FFFFFF;font-size:12px;line-height:16px;font-weight:700;white-space:nowrap}
+.bonus{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:rgba(138,196,65,0.18);color:#3F5F1F;font-size:13px;font-weight:700;white-space:nowrap}
+.ldot{flex:none;width:8px;height:8px;border-radius:999px;background:#B3B2B3;transform:translateY(-1px)}
+.pk2 .last .lbl{font-size:13px;color:#676767}
+.pk2 .last .val{color:#333333}
+.pk2.fit .last .val{color:#242424;font-weight:600}
+.pk2.fit .ldot{background:#8AC441}
+.qi-wrap{position:relative;display:inline-flex;vertical-align:-3px;margin-left:2px}
+.qi{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin:-3px;padding:0;border:none;border-radius:999px;background:transparent;color:#676767;font-family:inherit;font-size:11px;font-weight:700;line-height:1;cursor:help}.qi::before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:999px;border:1px solid #B3B2B3;background:#FFFFFF}
+.qi:hover,.qi:focus-visible{color:#242424}.qi:hover::before,.qi:focus-visible::before{border-color:#242424}
+.tip{position:absolute;z-index:5;right:-8px;white-space:normal;text-align:left;bottom:calc(100% + 10px);width:min(240px,70vw);padding:10px 12px;border-radius:8px;background:#242424;color:#FFFFFF;font-size:13px;font-weight:400;line-height:1.45;box-shadow:0 10px 30px -10px rgba(36,36,36,0.5);opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .15s ease,transform .15s ease,visibility 0s linear .15s;pointer-events:none}
+.qi-wrap:hover .tip,.qi:focus-visible + .tip{opacity:1;visibility:visible;transform:none;transition:opacity .15s ease,transform .15s ease,visibility 0s}
+.pk-tog{display:none}
+.custom{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:center;padding:24px 28px;border-radius:16px;box-shadow:inset 0 0 0 1px #E6E7E8}
+.custom-form{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.amt{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border-radius:8px;box-shadow:inset 0 0 0 1px #8C8C8C;background:#FFFFFF;font-size:16px;color:#676767}
+.amt:focus-within{box-shadow:inset 0 0 0 2px #242424}
+.amt input{width:150px;border:none;outline:none;background:transparent;font-family:inherit;font-size:16px;color:#242424}
+.cmp2 summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;list-style:none;cursor:pointer;font-size:16px;font-weight:600;color:#242424;text-decoration:underline;text-underline-offset:3px}
+.cmp2 summary::-webkit-details-marker{display:none}
+.cmp2 .chev{transition:transform .25s ease}
+.cmp2[open] .chev{transform:rotate(180deg)}
+.cmp2 .t{min-width:760px}
+@media (max-width:1180px){.packs2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.est{grid-template-columns:minmax(0,1fr);padding:24px}.custom{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:680px){
+.packs2{grid-template-columns:minmax(0,1fr);gap:20px}
+.pk2{display:flex;flex-direction:column;gap:12px;padding:22px 20px}
+.pk2 .r-price{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.pk2 .r-price > span:first-child{font-size:30px}
+.pk2 .more{display:none}
+.pk2.open .more{display:block}
+.pk-tog{display:inline-flex;align-items:center;gap:6px;flex-basis:100%;min-height:44px;padding:0;border:none;background:transparent;color:#242424;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.pk-tog .hide{display:none}
+.pk2.open .pk-tog .show{display:none}
+.pk2.open .pk-tog .hide{display:inline}
+.pk2.open .pk-tog .chev{transform:rotate(180deg)}
+.pk2 .r-buy{margin-top:4px}
+.custom-form{flex-direction:column;align-items:stretch}
+.amt input{width:100%}
+}
+@media (prefers-reduced-motion: reduce){.pk2,.tip,.cmp2 .chev{transition:none !important}}
+.pk{box-shadow:inset 0 0 0 1px #E6E7E8;transition:box-shadow .3s ease,transform .3s ease}
+.pk:hover{transform:translateY(-4px)}
+.pk.rec{box-shadow:inset 0 4px 0 #8AC441,inset 0 0 0 1px #E6E7E8}
+.pk.fit{box-shadow:inset 0 0 0 2px #242424}
+.pk.rec.fit{box-shadow:inset 0 4px 0 #8AC441,inset 0 0 0 2px #242424}
+.usage{width:100%;accent-color:#8AC441;height:28px;cursor:pointer;margin:0}
+.ph{background:#E6E7E8;border-radius:4px;padding:1px 6px;font-weight:700}
+.t{width:100%;min-width:820px;border-collapse:separate;border-spacing:0;overflow:clip;border-radius:16px;background:#FFFFFF;box-shadow:inset 0 0 0 1px #E6E7E8;font-size:16px;color:#333333}
+.t th,.t td{padding:20px 24px;border-bottom:1px solid #E6E7E8;vertical-align:top;line-height:1.5}
+.t thead th{font-size:14px;font-weight:700;color:#676767}
+.t tbody th{font-weight:800}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:none}
+@supports (animation-timeline: view()){.bar{animation:bar linear both;animation-timeline:view();animation-range:entry 20% entry 90%;transform-origin:left}@keyframes bar{from{transform:scaleX(.6)}to{transform:none}}}
+@media (max-width:1180px){.packs{grid-template-columns:repeat(2,minmax(0,1fr)) !important}}
+@media (max-width:900px){.incl{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.steps,.ctrls{grid-template-columns:minmax(0,1fr) !important}}
+@media (max-width:680px){.packs{grid-template-columns:minmax(0,1fr) !important}.forwho{min-height:0 !important}}
+@media (max-width:560px){.incl{grid-template-columns:minmax(0,1fr) !important}}
+@media (prefers-reduced-motion: reduce){.bar{animation:none !important}.pk,.pk:hover{transition:none;transform:none}}
+
+</style>
+</head>
+<body>
+<div style="font-family: 'Red Hat Text', system-ui, sans-serif; color: #333333; background: #FFFFFF; width: 100%;">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav nav-solid">
+<nav class="wrap" aria-label="Main" style="display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 64px;">
+<a href="/" target="_top" aria-label="TAP home" style="display: flex; align-items: center;"><img src="assets/tap-logo-white.svg" alt="TAP, TMC Agent Platform" style="height: 26px; width: auto;"></a>
+<div class="navlinks" style="display: flex; align-items: center; gap: 28px; font-size: 15px; font-weight: 500;">
+<a href="index.html#products" style="color: #FFFFFF; text-decoration: none;">Products</a>
+<a href="#" aria-current="page" style="color: #8AC441; text-decoration: none;">Pricing</a>
+<a href="/login" target="_top" style="color: #FFFFFF; text-decoration: none;">Log in</a>
+<a href="/signup" target="_top" class="btn btn-green" style="min-height: 44px; padding: 0 20px;">Get started</a>
+</div>
+<button type="button" class="menubtn" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu" data-menu-toggle style="width: 44px; height: 44px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: transparent; align-items: center; justify-content: center; cursor: pointer;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+</nav>
+<div id="mobileMenu" hidden>
+<div class="mpanel" style="position: absolute; top: 100%; left: 0; right: 0; background: #242424; border-bottom: 1px solid rgba(255,255,255,0.12); flex-direction: column; padding: 8px 32px 24px; font-size: 17px; font-weight: 500;">
+<a href="index.html#products" data-menu-close style="display: flex; align-items: center; min-height: 52px; color: #FFFFFF; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,0.1);">Products</a>
+<a href="#" data-menu-close aria-current="page" style="display: flex; align-items: center; min-height: 52px; color: #FFFFFF; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,0.1);">Pricing</a>
+<a href="/login" target="_top" style="display: flex; align-items: center; min-height: 52px; color: #FFFFFF; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,0.1);">Log in</a>
+<a href="/signup" target="_top" class="btn btn-green" style="margin-top: 16px;">Get started</a>
+</div>
+</div>
+</header>
+
+<main id="main" tabindex="-1">
+<section style="background: #FFFFFF; padding-top: 72px;">
+<div class="wrap" style="display: flex; flex-direction: column; align-items: flex-start; gap: 20px;">
+<h1 class="h1 rv" style="font-family: 'Red Hat Display', system-ui, sans-serif; margin: 0; font-size: 56px; line-height: 1.05; letter-spacing: -0.03em; font-weight: 800; color: #242424;">Simple prepaid pricing</h1>
+<p class="lead rv" style="max-width: 820px;">Top up a balance in rupees and draw it down as you go. All prices include 16% sales tax.</p>
+<p class="rv" style="margin: 0; font-size: 16px; line-height: 1.6;">Every account gets free trial credit on activation. <a href="/signup" target="_top" style="display: inline-flex; align-items: center; gap: 6px; color: #333333; font-weight: 700; text-decoration: underline; text-underline-offset: 3px;">Get started<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"></path></svg></a></p>
+</div>
+</section>
+
+<section style="background: #FFFFFF; padding-top: 40px; padding-bottom: 80px;">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 24px;">
+<div class="est rv">
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0;">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap;"><label for="usage" style="font-size: 16px; font-weight: 600; color: #242424;">How many chat requests a month?</label><span class="mono" id="reqLabel" aria-hidden="true" style="font-size: 20px; font-weight: 700;">50,000</span></div>
+<input id="usage" class="usage" type="range" min="0" max="8" step="1" value="5" aria-valuetext="50,000 chat requests a month">
+<div aria-hidden="true" class="mono" style="display: flex; justify-content: space-between; font-size: 12px; color: #676767;"><span>1,000</span><span>500,000</span></div>
+</div>
+<div aria-live="polite" style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 14px; color: #676767;">Your estimate</span>
+<span style="font-family: 'Red Hat Display', system-ui, sans-serif; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em;"><span id="costLabel">Rs 9,750</span><span style="font-size: 16px; font-weight: 400; letter-spacing: 0; color: #676767;"> a month</span></span>
+<span style="font-size: 15px; line-height: 1.5;" id="fitLabel">Growth covers this for about 1.1 months.</span>
+</div>
+</div>
+<div class="packs2">
+<article data-pack="0" class="pk2" aria-labelledby="pk-n0">
+
+<div class="r-head"><h3 id="pk-n0" style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600;">Starter</h3><p style="margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: #676767;">For pilots and testing</p></div>
+<div class="r-price"><span style="font-family: 'Red Hat Display', system-ui, sans-serif; font-size: 34px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em;">Rs 5,000</span><span style="font-size: 14px; line-height: 24px; color: #676767;">No bonus</span>
+<button type="button" class="pk-tog" aria-expanded="false" aria-controls="pk-more0" data-pk-tog="0"><span class="show">Show details</span><span class="hide">Hide details</span><svg class="chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"></path></svg></button></div>
+<div class="r-get more" id="pk-more0"><p style="margin: 0; font-size: 15px; line-height: 1.5;">You get <strong style="font-weight: 700; color: #242424;">Rs 5,000</strong> credit</p></div>
+<div class="r-req more"><p style="margin: 0; font-size: 15px; line-height: 1.5;">About <strong style="font-weight: 700; color: #242424;">25,600</strong> <span style="white-space: nowrap;">chat requests <span class="qi-wrap"><button type="button" class="qi" aria-describedby="pk-tip0" aria-label="How this is worked out">?</button><span class="tip" role="tooltip" id="pk-tip0">Based on chat requests on Qwen3.6 35B at 2,000 tokens in and 500 out, about Rs 0.195 each, tax included.</span></span></span></p></div>
+<div class="r-last more"><p class="last" style="margin: 0; display: flex; gap: 8px; align-items: baseline; font-size: 14px; line-height: 1.45;"><span class="ldot" aria-hidden="true"></span><span style="display: flex; flex-direction: column;"><span class="lbl">At your estimate</span><span class="val" data-last="0">Lasts about 2 weeks</span></span></p></div>
+<a href="/signup" target="_top" class="btn btn-dark r-buy" style="width: 100%;">Buy Starter</a>
+</article><article data-pack="1" class="pk2 rec fit" aria-labelledby="pk-n1">
+<span class="recpill">Recommended</span>
+<div class="r-head"><h3 id="pk-n1" style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600;">Growth</h3><p style="margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: #676767;">For a first app in production</p></div>
+<div class="r-price"><span style="font-family: 'Red Hat Display', system-ui, sans-serif; font-size: 34px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em;">Rs 10,000</span><span class="bonus">+5% bonus credit</span>
+<button type="button" class="pk-tog" aria-expanded="false" aria-controls="pk-more1" data-pk-tog="1"><span class="show">Show details</span><span class="hide">Hide details</span><svg class="chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"></path></svg></button></div>
+<div class="r-get more" id="pk-more1"><p style="margin: 0; font-size: 15px; line-height: 1.5;">You get <strong style="font-weight: 700; color: #242424;">Rs 10,500</strong> credit</p></div>
+<div class="r-req more"><p style="margin: 0; font-size: 15px; line-height: 1.5;">About <strong style="font-weight: 700; color: #242424;">53,800</strong> <span style="white-space: nowrap;">chat requests <span class="qi-wrap"><button type="button" class="qi" aria-describedby="pk-tip1" aria-label="How this is worked out">?</button><span class="tip" role="tooltip" id="pk-tip1">Based on chat requests on Qwen3.6 35B at 2,000 tokens in and 500 out, about Rs 0.195 each, tax included.</span></span></span></p></div>
+<div class="r-last more"><p class="last" style="margin: 0; display: flex; gap: 8px; align-items: baseline; font-size: 14px; line-height: 1.45;"><span class="ldot" aria-hidden="true"></span><span style="display: flex; flex-direction: column;"><span class="lbl">At your estimate</span><span class="val" data-last="1">Lasts about 1.1 months</span></span></p></div>
+<a href="/signup" target="_top" class="btn btn-green r-buy" style="width: 100%;">Buy Growth</a>
+</article><article data-pack="2" class="pk2" aria-labelledby="pk-n2">
+
+<div class="r-head"><h3 id="pk-n2" style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600;">Business</h3><p style="margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: #676767;">For several teams or products</p></div>
+<div class="r-price"><span style="font-family: 'Red Hat Display', system-ui, sans-serif; font-size: 34px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em;">Rs 25,000</span><span class="bonus">+8% bonus credit</span>
+<button type="button" class="pk-tog" aria-expanded="false" aria-controls="pk-more2" data-pk-tog="2"><span class="show">Show details</span><span class="hide">Hide details</span><svg class="chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"></path></svg></button></div>
+<div class="r-get more" id="pk-more2"><p style="margin: 0; font-size: 15px; line-height: 1.5;">You get <strong style="font-weight: 700; color: #242424;">Rs 27,000</strong> credit</p></div>
+<div class="r-req more"><p style="margin: 0; font-size: 15px; line-height: 1.5;">About <strong style="font-weight: 700; color: #242424;">138,000</strong> <span style="white-space: nowrap;">chat requests <span class="qi-wrap"><button type="button" class="qi" aria-describedby="pk-tip2" aria-label="How this is worked out">?</button><span class="tip" role="tooltip" id="pk-tip2">Based on chat requests on Qwen3.6 35B at 2,000 tokens in and 500 out, about Rs 0.195 each, tax included.</span></span></span></p></div>
+<div class="r-last more"><p class="last" style="margin: 0; display: flex; gap: 8px; align-items: baseline; font-size: 14px; line-height: 1.45;"><span class="ldot" aria-hidden="true"></span><span style="display: flex; flex-direction: column;"><span class="lbl">At your estimate</span><span class="val" data-last="2">Lasts about 2.8 months</span></span></p></div>
+<a href="/signup" target="_top" class="btn btn-dark r-buy" style="width: 100%;">Buy Business</a>
+</article><article data-pack="3" class="pk2" aria-labelledby="pk-n3">
+
+<div class="r-head"><h3 id="pk-n3" style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600;">Scale</h3><p style="margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: #676767;">For high-volume workloads</p></div>
+<div class="r-price"><span style="font-family: 'Red Hat Display', system-ui, sans-serif; font-size: 34px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em;">Rs 50,000</span><span class="bonus">+10% bonus credit</span>
+<button type="button" class="pk-tog" aria-expanded="false" aria-controls="pk-more3" data-pk-tog="3"><span class="show">Show details</span><span class="hide">Hide details</span><svg class="chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"></path></svg></button></div>
+<div class="r-get more" id="pk-more3"><p style="margin: 0; font-size: 15px; line-height: 1.5;">You get <strong style="font-weight: 700; color: #242424;">Rs 55,000</strong> credit</p></div>
+<div class="r-req more"><p style="margin: 0; font-size: 15px; line-height: 1.5;">About <strong style="font-weight: 700; color: #242424;">282,000</strong> <span style="white-space: nowrap;">chat requests <span class="qi-wrap"><button type="button" class="qi" aria-describedby="pk-tip3" aria-label="How this is worked out">?</button><span class="tip" role="tooltip" id="pk-tip3">Based on chat requests on Qwen3.6 35B at 2,000 tokens in and 500 out, about Rs 0.195 each, tax included.</span></span></span></p></div>
+<div class="r-last more"><p class="last" style="margin: 0; display: flex; gap: 8px; align-items: baseline; font-size: 14px; line-height: 1.45;"><span class="ldot" aria-hidden="true"></span><span style="display: flex; flex-direction: column;"><span class="lbl">At your estimate</span><span class="val" data-last="3">Lasts about 5.6 months</span></span></p></div>
+<a href="/signup" target="_top" class="btn btn-dark r-buy" style="width: 100%;">Buy Scale</a>
+</article>
+</div>
+<div class="custom rv">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+<h3 style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600;">Custom amount</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #676767;">Top up any amount from Rs <span class="ph">[MINIMUM]</span>, in steps of Rs <span class="ph">[STEP]</span>.</p>
+</div>
+<div class="custom-form">
+<label for="custom-amt" class="sr-only">Amount in rupees</label>
+<div class="amt"><span aria-hidden="true">Rs</span><input id="custom-amt" type="text" inputmode="numeric" placeholder="Enter an amount"></div>
+<a href="/signup" target="_top" class="btn btn-dark">Build a custom top-up</a>
+</div>
+</div>
+<details class="cmp2">
+<summary><span>Compare all packages</span><svg class="chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"></path></svg></summary>
+<div style="overflow-x: auto; padding-top: 16px;">
+<table class="t">
+<thead><tr><th scope="col" style="width: 20%; text-align: left;">Package</th><th scope="col" style="width: 14%; text-align: right;">You pay</th><th scope="col" style="width: 16%; text-align: right;">Bonus credit</th><th scope="col" style="width: 16%; text-align: right;">Credit you get</th><th scope="col" style="width: 18%; text-align: right;">Effective input rate, per 1M tokens</th><th scope="col" style="width: 16%; text-align: right;">About this many chat requests</th></tr></thead>
+<tbody><tr><th scope="row" style="text-align: left;">Starter</th><td style="text-align: right;">Rs 5,000</td><td style="text-align: right;">–</td><td style="text-align: right;">Rs 5,000</td><td style="text-align: right;">Rs 55.0</td><td style="text-align: right;">25,600</td></tr><tr><th scope="row" style="text-align: left;">Growth</th><td style="text-align: right;">Rs 10,000</td><td style="text-align: right;">Rs 500 (5%)</td><td style="text-align: right;">Rs 10,500</td><td style="text-align: right;">Rs 52.4</td><td style="text-align: right;">53,800</td></tr><tr><th scope="row" style="text-align: left;">Business</th><td style="text-align: right;">Rs 25,000</td><td style="text-align: right;">Rs 2,000 (8%)</td><td style="text-align: right;">Rs 27,000</td><td style="text-align: right;">Rs 50.9</td><td style="text-align: right;">138,000</td></tr><tr><th scope="row" style="text-align: left;">Scale</th><td style="text-align: right;">Rs 50,000</td><td style="text-align: right;">Rs 5,000 (10%)</td><td style="text-align: right;">Rs 55,000</td><td style="text-align: right;">Rs 50.0</td><td style="text-align: right;">282,000</td></tr></tbody>
+</table>
+</div>
+<p style="margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: #676767;">The effective rate is the Qwen3.6 35B input price after bonus credit. Chat requests assume 2,000 tokens in and 500 out, about Rs 0.195 each, tax included.</p>
+</details>
+<div class="card rv" style="display: flex; flex-direction: column; gap: 20px; margin-top: 16px; padding: 32px 40px; border-radius: 16px; border: 1px solid #E6E7E8;">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600;">Included in every package</h2>
+<ul class="incl" style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 32px;"><li style="display: flex; gap: 10px; font-size: 16px; line-height: 1.5;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#68933F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px;"><path d="M4 10.5l4 4 8-9"></path></svg><span>Your own private endpoint and API key</span></li><li style="display: flex; gap: 10px; font-size: 16px; line-height: 1.5;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#68933F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px;"><path d="M4 10.5l4 4 8-9"></path></svg><span>Both models: Qwen3.6 35B and Qwen3 Embedding 4B</span></li><li style="display: flex; gap: 10px; font-size: 16px; line-height: 1.5;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#68933F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px;"><path d="M4 10.5l4 4 8-9"></path></svg><span>A built-in Playground with live cost</span></li><li style="display: flex; gap: 10px; font-size: 16px; line-height: 1.5;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#68933F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px;"><path d="M4 10.5l4 4 8-9"></path></svg><span>Per-member caps and low-balance alerts</span></li><li style="display: flex; gap: 10px; font-size: 16px; line-height: 1.5;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#68933F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px;"><path d="M4 10.5l4 4 8-9"></path></svg><span>A proforma invoice with every order</span></li></ul>
+</div>
+</div>
+</section>
+
+<section class="sec" style="background: #F6F6F7;">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 40px;">
+<div class="rv" style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;"><h2 class="h2" style="margin: 0; color: #242424;">Model prices</h2><p class="lead" style="color: #333333;">Pay per token at each model's rate, drawn from your prepaid balance.</p></div>
+<div class="rv" style="display: flex; flex-direction: column; gap: 16px;">
+<div style="overflow-x: auto;">
+<table class="t">
+<thead><tr><th scope="col" style="width: 32%; text-align: left;">Model</th><th scope="col" style="width: 28%; text-align: left;">Best for</th><th scope="col" style="width: 14%; text-align: left;">Context window</th><th scope="col" style="width: 13%; text-align: right;">Input, per 1M tokens</th><th scope="col" style="width: 13%; text-align: right;">Output, per 1M tokens</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left;"><div>Qwen3.6 35B</div><div class="mono" style="margin-top: 4px; font-size: 12px; font-weight: 400; color: #676767;">35B MoE (A3B, W8A8)</div></th><td>Chat, reasoning with tool use</td><td>32,768 tokens</td><td style="text-align: right;"><span class="mono" style="font-size: 17px; font-weight: 700;">Rs 55</span></td><td style="text-align: right;"><span class="mono" style="font-size: 17px; font-weight: 700;">Rs 170</span></td></tr>
+<tr><th scope="row" style="text-align: left;"><div>Qwen3 Embedding 4B</div><div class="mono" style="margin-top: 4px; font-size: 12px; font-weight: 400; color: #676767;">4B</div></th><td>Embeddings, Urdu included</td><td>8,192 tokens</td><td style="text-align: right;"><span class="mono" style="font-size: 17px; font-weight: 700;">Rs 8</span></td><td style="text-align: right;"><span aria-label="Not applicable" style="color: #676767;">–</span></td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #676767;">Prices include 16% sales tax. The model line-up grows over time.</p>
+</div>
+</div>
+</section>
+
+<section class="sec" style="background: #FFFFFF;">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 48px;">
+<div class="rv" style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;"><h2 class="h2" style="margin: 0; color: #242424;">How payment works</h2><p class="lead" style="color: #333333;">A person at TMC checks every payment before credit is released. Your order shows as “Awaiting payment” until it clears.</p></div>
+<ol class="steps" style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px;"><li class="rv" style="display: flex; flex-direction: column; gap: 14px; padding-top: 24px; border-top: 2px solid #242424;">
+<span aria-hidden="true" class="mono" style="font-size: 14px; font-weight: 700; color: #676767;">01</span>
+<h3 style="margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600;">Choose a package</h3>
+<p style="margin: 0; font-size: 17px; line-height: 1.6;">Sign up, activate your account, then pick a top-up or build a custom one. You get an order number and a proforma invoice.</p>
+</li><li class="rv" style="display: flex; flex-direction: column; gap: 14px; padding-top: 24px; border-top: 2px solid #242424;">
+<span aria-hidden="true" class="mono" style="font-size: 14px; font-weight: 700; color: #676767;">02</span>
+<h3 style="margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600;">Pay by bank transfer or pay order</h3>
+<p style="margin: 0; font-size: 17px; line-height: 1.6;">Scan the QR or transfer to TMC, then upload your receipt or pay-order scan with the reference. Corporate buyers can get internal approval while the order waits.</p>
+</li><li class="rv" style="display: flex; flex-direction: column; gap: 14px; padding-top: 24px; border-top: 2px solid #8AC441;">
+<span aria-hidden="true" class="mono" style="font-size: 14px; font-weight: 700; color: #676767;">03</span>
+<h3 style="margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600;">Go live after verification</h3>
+<p style="margin: 0; font-size: 17px; line-height: 1.6;">TMC verifies the payment, usually within 24 hours. Your balance is credited and your API key is issued.</p>
+</li></ol>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #676767;">You'll see the QR code and TMC's bank details in the app once you place an order.</p>
+</div>
+</section>
+
+<section class="sec" style="background: #F6F6F7;">
+<div class="wrap g1" style="display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 64px; align-items: start;">
+<div class="rv" style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;"><h2 class="h2" style="margin: 0; color: #242424;">Spend you can govern.</h2><p class="lead" style="color: #333333;">Controls for teams that share one balance.</p></div>
+<div class="ctrls" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px;"><div class="rv" style="display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 20px; padding: 28px 0; border-top: 1px solid #E6E7E8;">
+<span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E6E7E8;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#333333" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none;"><path d="M4 17a8 8 0 0 1 16 0"></path><path d="M12 17l4.5-5"></path><path d="M4 20h16"></path></svg></span>
+<div><h3 style="margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600;">Per-member caps</h3><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6;">Give each member a budget with a hard limit.</p></div>
+</div><div class="rv" style="display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 20px; padding: 28px 0; border-top: 1px solid #E6E7E8;">
+<span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E6E7E8;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#333333" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none;"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"></path><path d="M10 21a2 2 0 0 0 4 0"></path></svg></span>
+<div><h3 style="margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600;">Low-balance alerts</h3><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6;">Get warned before your balance runs low.</p></div>
+</div><div class="rv" style="display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 20px; padding: 28px 0; border-top: 1px solid #E6E7E8;">
+<span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E6E7E8;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#333333" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none;"><circle cx="8" cy="8" r="3"></circle><circle cx="17" cy="8" r="3"></circle><path d="M2.5 20a5.5 5.5 0 0 1 11 0M13.5 15.5A5.5 5.5 0 0 1 22 20"></path></svg></span>
+<div><h3 style="margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600;">A separate finance role</h3><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6;">Finance reviewers are kept apart from admins and members.</p></div>
+</div><div class="rv" style="display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 20px; padding: 28px 0; border-top: 1px solid #E6E7E8;">
+<span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E6E7E8;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#333333" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none;"><path d="M7 3h7l4 4v14H7z"></path><path d="M14 3v4h4"></path><path d="M10 12h5M10 16h5"></path></svg></span>
+<div><h3 style="margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600;">One consolidated invoice</h3><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6;">One rupee invoice across every service you use.</p></div>
+</div></div>
+</div>
+</section>
+
+<section class="sec faq" style="background: #FFFFFF;">
+<div class="wrap g1" style="display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 40px 64px; align-items: start;">
+<div class="rv" style="display: flex; flex-direction: column; align-items: flex-start; gap: 16px;">
+<h2 class="h2">Billing FAQ</h2>
+<p style="margin: 0; font-size: 17px; line-height: 1.6; color: #676767;">Still have a question? <a href="#sales" style="color: #333333; font-weight: 700; text-decoration: underline; text-underline-offset: 3px;">Talk to sales</a>.</p>
+</div>
+<div style="border-top: 1px solid #E6E7E8;">
+<details style="border-bottom: 1px solid #E6E7E8;">
+<summary style="display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 0; font-size: 18px; line-height: 1.35; font-weight: 600; color: #333333;">How is usage billed?<svg class="pm" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none;"><path d="M10 3v14M3 10h14"></path></svg></summary>
+<p style="margin: 0; padding: 0 48px 20px 0; font-size: 16px; line-height: 1.6; color: #333333;">Per token at each model's current rate, drawn from your prepaid balance. Requests stop when the balance reaches zero.</p>
+</details><details style="border-bottom: 1px solid #E6E7E8;">
+<summary style="display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 0; font-size: 18px; line-height: 1.35; font-weight: 600; color: #333333;">Do prices include tax?<svg class="pm" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none;"><path d="M10 3v14M3 10h14"></path></svg></summary>
+<p style="margin: 0; padding: 0 48px 20px 0; font-size: 16px; line-height: 1.6; color: #333333;">Yes. All prices include 16% sales tax.</p>
+</details><details style="border-bottom: 1px solid #E6E7E8;">
+<summary style="display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 0; font-size: 18px; line-height: 1.35; font-weight: 600; color: #333333;">Do I need a card or a dollar account?<svg class="pm" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none;"><path d="M10 3v14M3 10h14"></path></svg></summary>
+<p style="margin: 0; padding: 0 48px 20px 0; font-size: 16px; line-height: 1.6; color: #333333;">No. You pay in PKR by bank transfer or pay order.</p>
+</details><details style="border-bottom: 1px solid #E6E7E8;">
+<summary style="display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 0; font-size: 18px; line-height: 1.35; font-weight: 600; color: #333333;">Can I get an invoice for internal approval?<svg class="pm" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none;"><path d="M10 3v14M3 10h14"></path></svg></summary>
+<p style="margin: 0; padding: 0 48px 20px 0; font-size: 16px; line-height: 1.6; color: #333333;">Yes. Every order comes with a proforma invoice.</p>
+</details><details style="border-bottom: 1px solid #E6E7E8;">
+<summary style="display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 0; font-size: 18px; line-height: 1.35; font-weight: 600; color: #333333;">Can I limit what each member spends?<svg class="pm" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none;"><path d="M10 3v14M3 10h14"></path></svg></summary>
+<p style="margin: 0; padding: 0 48px 20px 0; font-size: 16px; line-height: 1.6; color: #333333;">Yes. Set a hard cap per member, with low-balance alerts.</p>
+</details>
+</div>
+</div>
+</section>
+
+<section id="sales" style="background: #FFFFFF; padding-bottom: 80px;">
+<div class="wrap">
+<div class="ctapanel g1 rv" style="position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px 64px; align-items: center; padding: 56px; border-radius: 24px; background: linear-gradient(120deg, #242424 0%, #26301C 55%, #3B5A20 100%); color: #FFFFFF;">
+<div class="glow" aria-hidden="true" style="position: absolute; right: -120px; bottom: -220px; width: 720px; height: 520px; border-radius: 50%; background: radial-gradient(closest-side, rgba(138,196,65,0.45), rgba(138,196,65,0));"></div>
+<div style="position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 20px;">
+<h2 class="h2" style="color: #FFFFFF;">Start building with free trial credit.</h2>
+<p class="lead" style="color: #E6E7E8; max-width: 520px;">Sign up, activate your account and launch a private endpoint in seconds.</p>
+<a href="/signup" target="_top" class="btn btn-green" style="margin-top: 8px;">Get started<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"></path></svg></a>
+</div>
+<div class="card" style="position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 32px; border-radius: 16px; background: rgba(255,255,255,0.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);">
+<h3 style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600; color: #FFFFFF;">Large or custom needs?</h3>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #E6E7E8;">For volume pricing, dedicated capacity, a bespoke deployment or access to virtual machines, talk to your TMC account team and we'll scope it with you.</p>
+<a href="#" class="btn btn-ghost-light" style="margin-top: 6px;">Talk to sales<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"></path></svg></a>
+</div>
+</div>
+</div>
+</section>
+</main>
+
+<footer style="background: #242424; color: #FFFFFF;">
+<div class="wrap">
+<div class="fgrid" style="display: grid; grid-template-columns: minmax(0, 5fr) repeat(3, minmax(0, 2fr)); gap: 48px 32px; padding-top: 64px; padding-bottom: 56px;">
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 20px;">
+<a href="/" target="_top" aria-label="TAP home" style="display: flex; align-items: center;"><img src="assets/tap-logo-white.svg" alt="TAP, TMC Agent Platform" style="height: 30px; width: auto;"></a>
+<p style="margin: 0; max-width: 360px; font-size: 15px; line-height: 1.6; color: #E6E7E8;">Sovereign AI infrastructure, hosted in Pakistan.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px;"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #B3B2B3;">Product</h2><ul class="flinks" style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 15px;"><li><a href="index.html#products" style="color: #FFFFFF; text-decoration: none;">Private LLM Inference</a></li><li><a href="index.html#roadmap" style="color: #FFFFFF; text-decoration: none;">Virtual machines</a></li><li><a href="index.html#roadmap" style="color: #FFFFFF; text-decoration: none;">Object storage</a></li><li><a href="#" style="color: #FFFFFF; text-decoration: none;">Pricing</a></li></ul></div>
+<div style="display: flex; flex-direction: column; gap: 16px;"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #B3B2B3;">Account</h2><ul class="flinks" style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 15px;"><li><a href="/signup" target="_top" style="color: #FFFFFF; text-decoration: none;">Get started</a></li><li><a href="/login" target="_top" style="color: #FFFFFF; text-decoration: none;">Log in</a></li></ul></div>
+<div style="display: flex; flex-direction: column; gap: 16px;"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #B3B2B3;">Company</h2><ul class="flinks" style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 15px;"><li><a href="https://tmcltd.com" style="color: #FFFFFF; text-decoration: none;">TMC</a></li><li><a href="#sales" style="color: #FFFFFF; text-decoration: none;">Talk to sales</a></li></ul></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding-top: 24px; padding-bottom: 32px; border-top: 1px solid rgba(255,255,255,0.12);">
+<p style="margin: 0; font-size: 14px; color: #B3B2B3;">© 2026 TMC. Hosted and operated in Pakistan.</p>
+<div style="display: flex; align-items: center; gap: 14px;">
+<span style="font-size: 14px; color: #B3B2B3;">A product of</span>
+<a href="https://tmcltd.com" aria-label="TMC, tmcltd.com" style="display: flex; align-items: center;"><img src="assets/tmc-logo-light.svg" alt="TMC" style="height: 28px; width: auto;"></a>
+</div>
+</div>
+</div>
+</footer>
+</div>
+<script>
+(function(){
+  var btn=document.querySelector('[data-menu-toggle]'), menu=document.getElementById('mobileMenu');
+  if(!btn||!menu) return;
+  function set(open){ if(open){menu.removeAttribute('hidden');} else {menu.setAttribute('hidden','');} btn.setAttribute('aria-expanded', open?'true':'false'); }
+  btn.addEventListener('click', function(){ set(menu.hasAttribute('hidden')); });
+  menu.querySelectorAll('[data-menu-close]').forEach(function(a){ a.addEventListener('click', function(){ set(false); }); });
+})();
+(function(){
+  var STEPS=[1000,2500,5000,10000,25000,50000,100000,250000,500000];
+  var packs=[['Starter',5000],['Growth',10500],['Business',27000],['Scale',55000]];
+  var r=document.getElementById('usage'); if(!r) return;
+  var open=-1, fit=1;
+  function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
+  function last(credit,cost){
+    var m=credit/cost;
+    if(m>=24) return 'Lasts 2 years or more';
+    if(m>=1.05) return 'Lasts about '+m.toFixed(1)+' months';
+    if(m>=0.95) return 'Lasts about one month';
+    var d=Math.round(m*30.4);
+    if(d<7){ d=Math.max(1,d); return 'Lasts about '+d+(d===1?' day':' days'); }
+    var w=Math.round(d/7); return 'Lasts about '+w+(w===1?' week':' weeks');
+  }
+  function cls(){
+    document.querySelectorAll('[data-pack]').forEach(function(a){ var i=+a.getAttribute('data-pack'); a.className='pk2'+(i===1?' rec':'')+(i===fit?' fit':'')+(i===open?' open':''); });
+    document.querySelectorAll('[data-pk-tog]').forEach(function(b){ b.setAttribute('aria-expanded', (+b.getAttribute('data-pk-tog'))===open?'true':'false'); });
+  }
+  function upd(){
+    var idx=parseInt(r.value,10); if(isNaN(idx)||idx<0||idx>=STEPS.length) idx=5;
+    var reqs=STEPS[idx], cost=reqs*((2000*55+500*170)/1000000);
+    fit=-1; for(var i=0;i<packs.length;i++){ if(packs[i][1]>=cost){ fit=i; break; } }
+    var label;
+    if(fit<0) label='That is more than the Scale package covers. Build a custom top-up or talk to sales.';
+    else { var m=packs[fit][1]/cost; label=packs[fit][0]+' covers this for '+(m>=24?'two years or more':(m<1.05?'about one month':'about '+m.toFixed(1)+' months'))+'.'; }
+    document.getElementById('reqLabel').textContent=fmt(reqs);
+    r.setAttribute('aria-valuetext', fmt(reqs)+' chat requests a month');
+    document.getElementById('costLabel').textContent='Rs '+fmt(cost);
+    document.getElementById('fitLabel').textContent=label;
+    document.querySelectorAll('[data-last]').forEach(function(s){ s.textContent=last(packs[+s.getAttribute('data-last')][1],cost); });
+    cls();
+  }
+  document.querySelectorAll('[data-pk-tog]').forEach(function(b){ b.addEventListener('click', function(){ var i=+b.getAttribute('data-pk-tog'); open=(open===i)?-1:i; cls(); }); });
+  r.addEventListener('input', upd); r.addEventListener('change', upd); upd();
+})();
+</script>
+</body>
+</html>
