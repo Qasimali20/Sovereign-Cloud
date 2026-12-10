@@ -53,7 +53,7 @@ import { useMe, useResources } from "../api/hooks";
 import { useAccessRequestQueue } from "../api/security";
 import { KINDS } from "../kinds";
 import { useProject } from "../project";
-import { ALL_SERVICES } from "../services";
+import { ALL_SERVICES, PINNED, TIERS } from "../services";
 import { brand } from "../theme";
 import { TmcLogo } from "./Brand";
 import { NotificationsBell } from "./NotificationsBell";
@@ -116,13 +116,11 @@ function Section({ title }: { title: string }) {
 
 function Navigation() {
   const { data: me } = useMe();
-  // "Your products" lists only what the customer can actually use today (live services).
-  // The request-only catalogue stays reachable under "Browse all products".
-  const liveServices = ALL_SERVICES.filter((s) => s.live);
   return (
     <Box component="nav" aria-label="Primary" sx={{ overflowY: "auto", pb: 3 }}>
       <List dense disablePadding sx={{ pt: 1 }}>
         <NavItem label="Home" icon={HomeOutlined} to="/" />
+        <NavItem label="All products" icon={AppsOutlined} to="/products" />
         <NavItem label="Account & credit" icon={AccountBalanceWalletOutlined} to="/account" />
         <NavItem label="Billing" icon={ReceiptLongOutlined} to="/billing" />
         {me?.role === "admin" && <NavItem label="Organisation" icon={GroupsOutlined} to="/organisation" />}
@@ -133,11 +131,18 @@ function Navigation() {
       </List>
       <Divider sx={{ mt: 1 }} />
       <List dense disablePadding>
-        <Section title="Your products" />
-        {liveServices.map((s) => (
-          <NavItem key={s.slug} label={s.name} icon={s.icon} to={s.route} />
+        <Section title="Pinned" />
+        {PINNED.map((s) => (
+          <NavItem key={`pin-${s.slug}`} label={s.name} icon={s.icon} to={s.route} />
         ))}
-        <NavItem label="Browse all products" icon={AppsOutlined} to="/products" />
+        {TIERS.map((tier) => (
+          <Box key={tier.id}>
+            <Section title={tier.name} />
+            {tier.services.map((s) => (
+              <NavItem key={s.slug} label={s.name} icon={s.icon} to={s.route} />
+            ))}
+          </Box>
+        ))}
       </List>
     </Box>
   );
