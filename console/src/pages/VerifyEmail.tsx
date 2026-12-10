@@ -1,16 +1,15 @@
-import { Alert, Box, Button, Stack, Typography } from "@mui/material";
+import { Alert, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 
 import { ApiError, tokenStore } from "../api/client";
 import { verifyEmail } from "../api/signup";
-import { TmcLogo } from "../components/Brand";
-import { Loading } from "../components/ui";
+import { AuthHeading, AuthLayout, SIGNUP_PANEL } from "../components/AuthLayout";
 
 export function VerifyEmail() {
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
-  const [error, setError] = useState<string | null>(token ? null : "This link is missing its verification token.");
+  const [error, setError] = useState<string | null>(token ? null : "This verification link is missing its token.");
   const started = useRef(false);
 
   useEffect(() => {
@@ -21,33 +20,29 @@ export function VerifyEmail() {
         tokenStore.set(login.access_token);
         window.location.assign("/");
       })
-      .catch((e) => setError(e instanceof ApiError ? e.message : "Could not verify. Request a new link."));
+      .catch((e) => setError(e instanceof ApiError ? e.message : "This verification link is invalid or has expired."));
   }, [token]);
 
   if (!error) {
     return (
-      <Stack sx={{ minHeight: "100vh", justifyContent: "center", alignItems: "center", gap: 1 }}>
-        <TmcLogo height={28} />
-        <Typography color="text.secondary">Verifying your email…</Typography>
-        <Loading />
-      </Stack>
+      <AuthLayout panel={SIGNUP_PANEL}>
+        <Stack sx={{ alignItems: "center", gap: 2, py: 4 }}>
+          <CircularProgress />
+          <Typography color="text.secondary">Verifying your email…</Typography>
+        </Stack>
+      </AuthLayout>
     );
   }
 
   return (
-    <Stack sx={{ minHeight: "100vh", justifyContent: "center", alignItems: "center", px: 3 }}>
-      <Box sx={{ width: "100%", maxWidth: 380, textAlign: "center" }}>
-        <TmcLogo height={28} />
-        <Typography variant="h5" sx={{ mt: 2, mb: 1 }}>
-          Verification failed
-        </Typography>
-        <Alert severity="error" sx={{ mb: 2, textAlign: "left" }}>
-          {error}
-        </Alert>
-        <Button component={RouterLink} to="/signup" variant="contained">
-          Back to signup
-        </Button>
-      </Box>
-    </Stack>
+    <AuthLayout panel={SIGNUP_PANEL}>
+      <AuthHeading title="Verification failed" />
+      <Alert severity="error" sx={{ mb: 2 }}>
+        {error}
+      </Alert>
+      <Button component={RouterLink} to="/signup" variant="contained" fullWidth size="large">
+        Back to sign up
+      </Button>
+    </AuthLayout>
   );
 }

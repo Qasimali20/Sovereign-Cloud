@@ -4,9 +4,7 @@ import { Link as RouterLink } from "react-router-dom";
 
 import { api, ApiError, tokenStore } from "../api/client";
 import type { LoginResponse } from "../api/types";
-import { TmcLogo } from "../components/Brand";
-import { ThemeToggle } from "../components/ThemeToggle";
-import { brand } from "../theme";
+import { AuthHeading, AuthLayout, PasswordField, SIGNIN_PANEL } from "../components/AuthLayout";
 
 export function Login() {
   const [email, setEmail] = useState("");
@@ -30,44 +28,15 @@ export function Login() {
   };
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) minmax(0, 1fr)" }, minHeight: "100vh" }}>
-      <Box
-        sx={{
-          bgcolor: brand.hero,
-          color: brand.heroText,
-          display: { xs: "none", md: "flex" },
-          flexDirection: "column",
-          justifyContent: "center",
-          px: 8,
-        }}
-      >
-        <Box sx={{ mb: 3 }}>
-          <TmcLogo inverse height={28} />
-        </Box>
-        <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1.15, maxWidth: 460 }}>
-          TMC Agent Platform
-        </Typography>
-        <Typography sx={{ mt: 2, color: brand.heroMuted, maxWidth: 420 }}>
-          Provision compute and managed services on infrastructure you control — through one console.
-        </Typography>
-      </Box>
-      <Stack sx={{ position: "relative", justifyContent: "center", alignItems: "center", px: 3 }}>
-        <ThemeToggle sx={{ position: "absolute", top: 16, right: 16 }} />
-        <Box component="form" onSubmit={submit} sx={{ width: "100%", maxWidth: 360 }}>
-          <Box sx={{ display: { md: "none" }, mb: 3 }}>
-            <TmcLogo height={28} />
-          </Box>
-          <Typography variant="h5" sx={{ mb: 0.5 }}>
-            Sign in to the Console
-          </Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>
-            Use your TAP account.
-          </Typography>
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
+    <AuthLayout panel={SIGNIN_PANEL}>
+      <AuthHeading title="Sign in to TAP" />
+      <Box component="form" onSubmit={submit} noValidate>
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {error}
+          </Alert>
+        )}
+        <Stack sx={{ gap: 2.25 }}>
           <TextField
             label="Email or username"
             type="text"
@@ -78,35 +47,41 @@ export function Login() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            sx={{ mb: 2 }}
-            size="medium"
           />
-          <TextField
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            sx={{ mb: 1 }}
-            size="medium"
-          />
-          <Box sx={{ mb: 3, textAlign: "right" }}>
-            <Link component={RouterLink} to="/forgot-password" underline="hover" variant="body2">
-              Forgot password?
-            </Link>
+          <Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", mb: 0.75 }}>
+              <Typography component="label" htmlFor="password" sx={{ fontSize: 14, fontWeight: 600, color: "text.primary" }}>
+                Password
+              </Typography>
+              <Link component={RouterLink} to="/forgot-password" underline="always" sx={{ fontSize: 14, fontWeight: 600, color: "text.primary" }}>
+                Forgot password?
+              </Link>
+            </Box>
+            <PasswordField
+              id="password"
+              autoComplete="current-password"
+              required
+              fullWidth
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </Box>
           <Button type="submit" variant="contained" fullWidth size="large" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </Button>
-          <Typography color="text.secondary" sx={{ mt: 3, textAlign: "center" }}>
-            New to TAP platform?{" "}
-            <Link component={RouterLink} to="/signup" underline="hover">
-              Create an account
-            </Link>
-          </Typography>
-        </Box>
+        </Stack>
+      </Box>
+      <Stack sx={{ gap: 1, mt: 3, alignItems: "center" }}>
+        <Typography color="text.secondary">
+          New to TAP?{" "}
+          <Link component={RouterLink} to="/signup" underline="hover" sx={{ fontWeight: 600, color: "text.primary" }}>
+            Create an account
+          </Link>
+        </Typography>
+        <Link component={RouterLink} to="/" underline="hover" variant="body2" color="text.secondary">
+          Not sure yet? See what TAP does
+        </Link>
       </Stack>
-    </Box>
+    </AuthLayout>
   );
 }
