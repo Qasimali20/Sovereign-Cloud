@@ -462,7 +462,8 @@ export function ConsoleLayout() {
           >
             <MenuOutlined />
           </IconButton>
-          <TmcLogo height={24} />
+          {/* The header is dark in both colour modes, so always use the white logo. */}
+          <TmcLogo inverse height={24} />
           <Typography sx={{ ml: 1.5, fontSize: 17, color: tap.white, display: { xs: "none", sm: "block" } }}>Console</Typography>
           <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center" }}>
             <CustomerIdChip />
