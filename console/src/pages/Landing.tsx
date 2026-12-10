@@ -5,7 +5,12 @@
 // app's theme/CSS reset. Keeping it as a React route preserves the signed-in redirect at "/".
 // Only the sign in / sign up / pricing links were repointed to the SPA routes (target="_top").
 
+import { useEffect } from "react";
+
 export function Landing() {
+  useEffect(() => {
+    document.title = "TAP, TMC Agent Platform | Sovereign AI in Pakistan";
+  }, []);
   return (
     <iframe
       src="/landing/index.html"

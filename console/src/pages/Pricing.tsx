@@ -3,7 +3,12 @@
 // keeps its own document context and matches the reference exactly. Sign in / sign up / home
 // links were repointed to the SPA routes (target="_top").
 
+import { useEffect } from "react";
+
 export function Pricing() {
+  useEffect(() => {
+    document.title = "Pricing | TAP";
+  }, []);
   return (
     <iframe
       src="/landing/pricing.html"
