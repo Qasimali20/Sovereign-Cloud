@@ -1,15 +1,9 @@
-import { Alert, Box, Button, Chip, Stack, TextField } from "@mui/material";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link as RouterLink, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
 import { ApiError, tokenStore } from "../api/client";
 import { type InvitationPreview, acceptInvitation, getInvitation } from "../api/invitations";
-import { AuthHeading, AuthLayout, PasswordField, type AuthPanel } from "../components/AuthLayout";
-
-const INVITE_PANEL: AuthPanel = {
-  heading: "Join your team on TAP.",
-  line: "You're joining your company's existing account, so you share the same Customer ID, balance and invoices.",
-};
+import { AuthError, AuthHead, AuthShell, INVITE_PANEL, PasswordField } from "../auth/AuthRef";
 
 export function AcceptInvite() {
   const [params] = useSearchParams();
@@ -46,66 +40,58 @@ export function AcceptInvite() {
 
   if (loadError) {
     return (
-      <AuthLayout panel={INVITE_PANEL}>
-        <AuthHeading title="Invitation unavailable" />
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {loadError}
-        </Alert>
-        <Button component={RouterLink} to="/login" variant="contained" fullWidth size="large">
+      <AuthShell panel={INVITE_PANEL}>
+        <AuthHead title="Invitation unavailable" />
+        <AuthError>{loadError}</AuthError>
+        <a href="/login" className="btn btn-green btn-full">
           Go to sign in
-        </Button>
-      </AuthLayout>
+        </a>
+      </AuthShell>
     );
   }
 
   return (
-    <AuthLayout panel={INVITE_PANEL}>
-      <AuthHeading title="Accept your invitation">
+    <AuthShell panel={INVITE_PANEL}>
+      <AuthHead title="Accept your invitation">
         {preview ? (
           <>
-            You've been invited to join <b>{preview.organization}</b> as{" "}
-            <Chip size="small" color="success" label={preview.role} sx={{ verticalAlign: "baseline" }} />.
+            You've been invited to join <strong style={{ fontWeight: 600, color: "#242424" }}>{preview.organization}</strong> as {preview.role} on TAP. Set a
+            password to get started.
           </>
         ) : (
           "Checking your invitation…"
         )}
-      </AuthHeading>
+      </AuthHead>
       {preview && (
-        <Box component="form" onSubmit={submit} noValidate>
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
-          <Stack sx={{ gap: 2.25 }}>
-            <TextField
-              label="Email"
-              type="email"
-              value={preview.email}
-              slotProps={{ input: { readOnly: true } }}
-            />
-            <TextField
-              required
-              label="Full name"
-              autoComplete="name"
-              autoFocus
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            />
-            <PasswordField
-              required
-              label="Password"
-              autoComplete="new-password"
-              helperText="At least 10 characters. Avoid common passwords and your username or company name."
-              value={form.password}
-              onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-            />
-            <Button type="submit" variant="contained" fullWidth size="large" disabled={busy}>
-              {busy ? "Joining…" : "Join the team"}
-            </Button>
-          </Stack>
-        </Box>
+        <form onSubmit={submit} noValidate style={{ display: "contents" }}>
+          {error && <AuthError>{error}</AuthError>}
+          <div className="fields">
+            <div className="fld">
+              <label htmlFor="ai-email">Email</label>
+              <input className="inp" id="ai-email" type="email" value={preview.email} readOnly autoComplete="username" style={{ background: "#F6F6F7", color: "#333333" }} />
+            </div>
+            <div className="fld">
+              <label htmlFor="ai-name">Full name</label>
+              <input className="inp" id="ai-name" type="text" autoComplete="name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required autoFocus />
+            </div>
+            <div className="fld">
+              <label htmlFor="ai-pw">Password</label>
+              <PasswordField id="ai-pw" autoComplete="new-password" aria-describedby="ai-pw-hint" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} required />
+              <p className="hint" id="ai-pw-hint">
+                At least 10 characters. Avoid common passwords and your username or company name.
+              </p>
+            </div>
+          </div>
+          <button type="submit" className="btn btn-green btn-full" disabled={busy}>
+            {busy ? "Joining…" : "Join the team"}
+          </button>
+        </form>
       )}
-    </AuthLayout>
+      <div className="afoot">
+        <span>
+          Already have a TAP account? <a className="alink" href="/login">Sign in</a>
+        </span>
+      </div>
+    </AuthShell>
   );
 }

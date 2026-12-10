@@ -3,14 +3,12 @@
 // password from the emailed link (/reset-password?token=…). With the dev "stub" email provider the request
 // step returns the link, so the whole flow works here without a mail server.
 
-import MarkEmailReadOutlined from "@mui/icons-material/MarkEmailReadOutlined";
-import { Alert, Box, Button, Link, Stack, TextField, Typography } from "@mui/material";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError, tokenStore } from "../api/client";
 import { forgotPassword, resetPassword, tokenFromLink } from "../api/signup";
-import { AuthHeading, AuthLayout, PasswordField, SIGNIN_PANEL } from "../components/AuthLayout";
+import { AuthError, AuthHead, AuthShell, CheckCircle, PasswordField, SIGNIN_PANEL } from "../auth/AuthRef";
 
 const RESEND_SECONDS = 60;
 const PASSWORD_RULE = "At least 10 characters. Avoid common passwords and your username or company name.";
@@ -63,76 +61,68 @@ export function ForgotPassword() {
   if (sent) {
     const token = devLink ? tokenFromLink(devLink) : "";
     return (
-      <AuthLayout panel={SIGNIN_PANEL}>
-        <Box sx={{ textAlign: "center" }}>
-          <MarkEmailReadOutlined sx={{ fontSize: 44, color: "primary.main" }} />
-          <AuthHeading title="Check your email" />
-          <Typography color="text.secondary" sx={{ mb: 2 }}>
+      <AuthShell panel={SIGNIN_PANEL}>
+        <AuthHead title="Reset your password">Enter your account email and we'll send you a link to set a new password.</AuthHead>
+        <div className="sent" role="status">
+          <CheckCircle />
+          <p>
+            <strong>Check your email</strong>
             {resent
               ? "We've sent a new link. It can take a few minutes to arrive, so check your spam folder too."
-              : (
-                <>
-                  If an account exists for <b>{email}</b>, we've sent a link to reset your password. It expires in an hour.
-                </>
-              )}
-          </Typography>
+              : "If an account exists for that email or username, we've sent a link to reset your password. The link expires in an hour."}
+          </p>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {token && (
-            <Alert severity="info" sx={{ mb: 2, textAlign: "left" }}>
-              Development mode: email delivery is stubbed, so you can continue directly here.
-            </Alert>
+            <button type="button" className="btn btn-green btn-full" onClick={() => navigate(`/reset-password?token=${token}`)}>
+              Set a new password
+            </button>
           )}
-          <Stack sx={{ gap: 1.5 }}>
-            {token && (
-              <Button variant="contained" fullWidth size="large" onClick={() => navigate(`/reset-password?token=${token}`)}>
-                Set a new password
-              </Button>
-            )}
-            <Button variant="outlined" fullWidth onClick={resend} disabled={cooldown > 0}>
-              {cooldown > 0 ? `Resend link in ${cooldown}s` : "Resend link"}
-            </Button>
-            <Link component={RouterLink} to="/login" underline="hover" variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Back to sign in
-            </Link>
-          </Stack>
-        </Box>
-      </AuthLayout>
+          <button type="button" className="btn btn-ghost btn-full" onClick={resend} disabled={cooldown > 0}>
+            {cooldown > 0 ? `Resend link in ${cooldown}s` : "Resend link"}
+          </button>
+        </div>
+        <div className="afoot">
+          <span>
+            <a className="alink" href="/login">Back to sign in</a>
+          </span>
+        </div>
+      </AuthShell>
     );
   }
 
   return (
-    <AuthLayout panel={SIGNIN_PANEL}>
-      <AuthHeading title="Reset your password">
-        Enter your account email and we'll send you a link to set a new password.
-      </AuthHeading>
-      <Box component="form" onSubmit={submit} noValidate>
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-        <Stack sx={{ gap: 2.25 }}>
-          <TextField
-            label="Email or username"
-            type="text"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            autoFocus
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <Button type="submit" variant="contained" fullWidth size="large" disabled={busy}>
-            {busy ? "Sending…" : "Send reset link"}
-          </Button>
-        </Stack>
-      </Box>
-      <Typography sx={{ mt: 3, textAlign: "center" }}>
-        <Link component={RouterLink} to="/login" underline="hover" variant="body2" color="text.secondary">
-          Back to sign in
-        </Link>
-      </Typography>
-    </AuthLayout>
+    <AuthShell panel={SIGNIN_PANEL}>
+      <AuthHead title="Reset your password">Enter your account email and we'll send you a link to set a new password.</AuthHead>
+      <form onSubmit={submit} noValidate style={{ display: "contents" }}>
+        {error && <AuthError>{error}</AuthError>}
+        <div className="fields">
+          <div className="fld">
+            <label htmlFor="rp-user">Email or username</label>
+            <input
+              className="inp"
+              id="rp-user"
+              type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoFocus
+            />
+          </div>
+        </div>
+        <button type="submit" className="btn btn-green btn-full" disabled={busy}>
+          {busy ? "Sending…" : "Send reset link"}
+        </button>
+      </form>
+      <div className="afoot">
+        <span>
+          <a className="alink" href="/login">Back to sign in</a>
+        </span>
+      </div>
+    </AuthShell>
   );
 }
 
@@ -164,51 +154,46 @@ export function ResetPassword() {
 
   if (!token) {
     return (
-      <AuthLayout panel={SIGNIN_PANEL}>
-        <AuthHeading title="Link incomplete" />
-        <Alert severity="error" sx={{ mb: 2 }}>
-          This reset link is missing its token. Request a new one.
-        </Alert>
-        <Button component={RouterLink} to="/forgot-password" variant="contained" fullWidth size="large">
+      <AuthShell panel={SIGNIN_PANEL}>
+        <AuthHead title="Link incomplete">This reset link is missing its token. Request a new one.</AuthHead>
+        <a href="/forgot-password" className="btn btn-green btn-full">
           Request a new link
-        </Button>
-      </AuthLayout>
+        </a>
+      </AuthShell>
     );
   }
 
   return (
-    <AuthLayout panel={SIGNIN_PANEL}>
-      <AuthHeading title="Set a new password">Setting a new password signs out your other sessions.</AuthHeading>
-      <Box component="form" onSubmit={submit} noValidate>
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-        <Stack sx={{ gap: 2.25 }}>
-          <PasswordField
-            label="New password"
-            autoComplete="new-password"
-            helperText={PASSWORD_RULE}
-            autoFocus
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <PasswordField
-            label="Confirm new password"
-            autoComplete="new-password"
-            required
-            error={mismatch}
-            helperText={mismatch ? "The passwords do not match." : undefined}
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-          />
-          <Button type="submit" variant="contained" fullWidth size="large" disabled={busy || mismatch}>
+    <AuthShell panel={SIGNIN_PANEL}>
+      <AuthHead title="Set a new password">Choose a new password for your TAP account.</AuthHead>
+      <form onSubmit={submit} noValidate style={{ display: "contents" }}>
+        {error && <AuthError>{error}</AuthError>}
+        <div className="fields">
+          <div className="fld">
+            <label htmlFor="sp-pw">New password</label>
+            <PasswordField id="sp-pw" autoComplete="new-password" aria-describedby="sp-pw-hint" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
+            <p className="hint" id="sp-pw-hint">
+              {PASSWORD_RULE}
+            </p>
+          </div>
+          <div className="fld">
+            <label htmlFor="sp-pw2">Confirm new password</label>
+            <PasswordField id="sp-pw2" autoComplete="new-password" bad={mismatch} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+            {mismatch && <p className="hint bad">The passwords do not match.</p>}
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <button type="submit" className="btn btn-green btn-full" disabled={busy || mismatch}>
             {busy ? "Saving…" : "Save new password"}
-          </Button>
-        </Stack>
-      </Box>
-    </AuthLayout>
+          </button>
+          <p className="terms">Saving a new password signs you out of TAP on your other devices.</p>
+        </div>
+      </form>
+      <div className="afoot">
+        <span>
+          <a className="alink" href="/login">Back to sign in</a>
+        </span>
+      </div>
+    </AuthShell>
   );
 }
