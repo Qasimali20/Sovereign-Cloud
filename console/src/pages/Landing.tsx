@@ -1,29 +1,16 @@
-// Public landing page (/). This is the design team's approved page from TAP-website.zip (index.html),
-// embedded verbatim so it matches the reference exactly. Only the links were repointed from the mockup's
-// *.html files to the SPA routes, and the two logo paths to the served assets. The small demo script
-// (nav darkening, mobile menu, typing Playground, scroll reveal, security accordion) runs once on mount.
-// Fonts (Red Hat Text/Display, JetBrains Mono) are already loaded globally by the app.
-
-import { useEffect } from "react";
-
-import bodyHtml from "../landing/body.html?raw";
-import demoScript from "../landing/demo.js?raw";
-import styles from "../landing/styles.css?raw";
+// Public landing page (/). We serve the design team's approved page exactly as delivered
+// (TAP-website.zip / index.html) from /landing/index.html, rendered in an iframe so it keeps
+// its own document context — its CSS, fonts, scroll-driven reveal animations and demo script
+// all behave identically to opening the reference file directly, with no interference from the
+// app's theme/CSS reset. Keeping it as a React route preserves the signed-in redirect at "/".
+// Only the sign in / sign up / pricing links were repointed to the SPA routes (target="_top").
 
 export function Landing() {
-  useEffect(() => {
-    const el = document.createElement("script");
-    el.textContent = demoScript;
-    document.body.appendChild(el);
-    return () => {
-      el.remove();
-    };
-  }, []);
-
   return (
-    <>
-      <style dangerouslySetInnerHTML={{ __html: styles }} />
-      <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
-    </>
+    <iframe
+      src="/landing/index.html"
+      title="TAP, TMC Agent Platform"
+      style={{ position: "fixed", inset: 0, width: "100%", height: "100%", border: 0 }}
+    />
   );
 }
