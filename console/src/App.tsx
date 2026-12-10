@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { tokenStore } from "./api/client";
@@ -10,7 +10,6 @@ import { PageHeader } from "./components/ui";
 import { AcceptInvite } from "./pages/AcceptInvite";
 import { Account } from "./pages/Account";
 import { AdminOrders } from "./pages/AdminOrders";
-import { Landing } from "./pages/Landing";
 import { Billing } from "./pages/Billing";
 import { BillingSettings } from "./pages/BillingSettings";
 import { Customers } from "./pages/Customers";
@@ -28,12 +27,16 @@ import { Login } from "./pages/Login";
 import { Organisation } from "./pages/Organisation";
 import { ForgotPassword, ResetPassword } from "./pages/PasswordReset";
 import { Payments } from "./pages/Payments";
-import { Pricing } from "./pages/Pricing";
 import { AllProducts, ProductPage } from "./pages/Products";
 import { Signup } from "./pages/Signup";
 import { VerifyEmail } from "./pages/VerifyEmail";
 import { VmCreate, VmDetail, VmList } from "./pages/Vms";
 import { ProjectProvider } from "./project";
+
+// The public marketing pages embed large static markup; load them only when their route is visited,
+// so they stay out of the console bundle.
+const Landing = lazy(() => import("./pages/Landing"));
+const Pricing = lazy(() => import("./pages/Pricing"));
 
 function SignedIn() {
   const { data: me } = useMe();
@@ -70,6 +73,7 @@ export function App() {
   return (
     <>
       <ScrollToTop />
+      <Suspense fallback={null}>
       <Routes>
       <Route path="/login" element={tokenStore.get() ? <Navigate to="/" replace /> : <Login />} />
       <Route path="/signup" element={tokenStore.get() ? <Navigate to="/" replace /> : <Signup />} />
@@ -104,6 +108,7 @@ export function App() {
         <Route path="*" element={<PageHeader title="Page not found" subtitle="Check the address, or use the menu." />} />
       </Route>
       </Routes>
+      </Suspense>
     </>
   );
 }

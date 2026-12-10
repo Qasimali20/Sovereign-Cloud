@@ -1,21 +1,33 @@
-// Public landing page (/). We serve the design team's approved page exactly as delivered
-// (TAP-website.zip / index.html) from /landing/index.html, rendered in an iframe so it keeps
-// its own document context — its CSS, fonts, scroll-driven reveal animations and demo script
-// all behave identically to opening the reference file directly, with no interference from the
-// app's theme/CSS reset. Keeping it as a React route preserves the signed-in redirect at "/".
-// Only the sign in / sign up / pricing links were repointed to the SPA routes (target="_top").
+// Public landing page (/), as a native React page — no iframe. It embeds the design team's approved
+// reference page (TAP-website.zip / index.html): its exact markup and stylesheet, with the demo script
+// (nav darkening, mobile menu, typing Playground, security accordion) plus a robust IntersectionObserver
+// reveal that replaces the reference's scroll-timeline so sections can't stay hidden. The Red Hat /
+// JetBrains fonts are already loaded by the app. Lazy-loaded from App, so this large page isn't in the
+// console bundle. Links point at the SPA routes; the stylesheet is scoped to this page's lifetime.
 
 import { useEffect } from "react";
+
+import bodyHtml from "../landing/body.html?raw";
+import styles from "../landing/styles.css?raw";
 
 export function Landing() {
   useEffect(() => {
     document.title = "TAP, TMC Agent Platform | Sovereign AI in Pakistan";
+    // Loaded as a same-origin file (not inline) so it satisfies the strict script-src 'self' CSP.
+    const el = document.createElement("script");
+    el.src = "/landing/landing.js";
+    document.body.appendChild(el);
+    return () => {
+      el.remove();
+    };
   }, []);
+
   return (
-    <iframe
-      src="/landing/index.html"
-      title="TAP, TMC Agent Platform"
-      style={{ position: "fixed", inset: 0, width: "100%", height: "100%", border: 0 }}
-    />
+    <>
+      <style dangerouslySetInnerHTML={{ __html: styles }} />
+      <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+    </>
   );
 }
+
+export default Landing;
