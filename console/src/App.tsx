@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { tokenStore } from "./api/client";
@@ -27,6 +28,7 @@ import { Login } from "./pages/Login";
 import { Organisation } from "./pages/Organisation";
 import { ForgotPassword, ResetPassword } from "./pages/PasswordReset";
 import { Payments } from "./pages/Payments";
+import { Pricing } from "./pages/Pricing";
 import { AllProducts, ProductPage } from "./pages/Products";
 import { Signup } from "./pages/Signup";
 import { VerifyEmail } from "./pages/VerifyEmail";
@@ -55,11 +57,23 @@ function Console() {
   return <SignedIn />;
 }
 
+/** Pages used to open at the previous page's scroll position; reset to the top on every route change. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 export function App() {
   return (
-    <Routes>
+    <>
+      <ScrollToTop />
+      <Routes>
       <Route path="/login" element={tokenStore.get() ? <Navigate to="/" replace /> : <Login />} />
       <Route path="/signup" element={tokenStore.get() ? <Navigate to="/" replace /> : <Signup />} />
+      <Route path="/pricing" element={<Pricing />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/accept-invite" element={<AcceptInvite />} />
       <Route path="/forgot-password" element={tokenStore.get() ? <Navigate to="/" replace /> : <ForgotPassword />} />
@@ -89,6 +103,7 @@ export function App() {
         <Route path="llm/:id" element={<LlmDetail />} />
         <Route path="*" element={<PageHeader title="Page not found" subtitle="Check the address, or use the menu." />} />
       </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }
